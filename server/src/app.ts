@@ -6,6 +6,22 @@ import { env } from './config/env.js';
 import { query } from './db/pool.js';
 import { HttpError } from './lib/http-error.js';
 import { authRouter } from './modules/auth/auth.router.js';
+import { clientsRouter } from './modules/clients/clients.router.js';
+import { ordersRouter } from './modules/orders/orders.router.js';
+import { pointsRouter } from './modules/points/points.router.js';
+import { routesRouter } from './modules/routes/routes.router.js';
+import { tripsRouter } from './modules/trips/trips.router.js';
+import { usersRouter } from './modules/users/users.router.js';
+import { vehiclesRouter } from './modules/vehicles/vehicles.router.js';
+
+// PostgreSQL error codes that are caused by client input rather than server bugs
+const PG_ERRORS: Record<string, { status: number; message: string }> = {
+  '23505': { status: 409, message: 'Record with such value already exists' },
+  '23503': { status: 409, message: 'Record is used by other data or references a missing record' },
+  '23001': { status: 409, message: 'Record is used by other data' },
+  '23514': { status: 400, message: 'Value violates a data constraint' },
+  '22P02': { status: 400, message: 'Invalid value format' },
+};
 
 export function createApp() {
   const app = express();
@@ -20,6 +36,13 @@ export function createApp() {
   });
 
   app.use('/api/auth', authRouter);
+  app.use('/api/users', usersRouter);
+  app.use('/api/clients', clientsRouter);
+  app.use('/api/points', pointsRouter);
+  app.use('/api/vehicles', vehiclesRouter);
+  app.use('/api/routes', routesRouter);
+  app.use('/api/orders', ordersRouter);
+  app.use('/api/trips', tripsRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ message: 'Not found' });
@@ -35,6 +58,11 @@ export function createApp() {
     }
     if (err instanceof HttpError) {
       res.status(err.status).json({ message: err.message });
+      return;
+    }
+    if (typeof err?.code === 'string' && PG_ERRORS[err.code]) {
+      const { status, message } = PG_ERRORS[err.code];
+      res.status(status).json({ message, constraint: err.constraint });
       return;
     }
     // Errors from express.json(), e.g. malformed JSON body
