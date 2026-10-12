@@ -1,0 +1,128 @@
+'use client';
+
+import { AppShell, Avatar, Burger, Center, Group, Loader, Menu, NavLink, Text, UnstyledButton } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+import {
+  IconBuildingStore,
+  IconChevronDown,
+  IconLogout,
+  IconMapPin,
+  IconPackage,
+  IconRoute,
+  IconSteeringWheel,
+  IconTruck,
+  IconTruckDelivery,
+  type Icon,
+} from '@tabler/icons-react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { type ReactNode, useEffect } from 'react';
+import { useAuth } from '@/components/auth-provider';
+import { Logo } from '@/components/logo';
+import { ROLE_LABELS } from '@/lib/labels';
+import { BRAND } from '@/theme';
+import type { UserRole } from '@/lib/types';
+
+interface NavItem {
+  href: string;
+  label: string;
+  icon: Icon;
+  roles: UserRole[];
+}
+
+const NAV: NavItem[] = [
+  { href: '/orders', label: 'Замовлення', icon: IconPackage, roles: ['admin', 'manager', 'driver'] },
+  { href: '/trips', label: 'Рейси', icon: IconTruckDelivery, roles: ['admin', 'manager', 'driver'] },
+  { href: '/routes', label: 'Маршрути', icon: IconRoute, roles: ['admin', 'manager'] },
+  { href: '/clients', label: 'Клієнти', icon: IconBuildingStore, roles: ['admin', 'manager'] },
+  { href: '/points', label: 'Точки доставки', icon: IconMapPin, roles: ['admin', 'manager'] },
+  { href: '/vehicles', label: 'Транспорт', icon: IconTruck, roles: ['admin', 'manager'] },
+  { href: '/drivers', label: 'Водії', icon: IconSteeringWheel, roles: ['admin', 'manager'] },
+];
+
+export default function AppLayout({ children }: { children: ReactNode }) {
+  const { user, isLoading, logout } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [opened, { toggle, close }] = useDisclosure();
+
+  useEffect(() => {
+    if (!isLoading && !user) router.replace('/login');
+  }, [isLoading, user, router]);
+
+  useEffect(close, [pathname, close]);
+
+  if (!user) {
+    return (
+      <Center mih="100vh">
+        <Loader />
+      </Center>
+    );
+  }
+
+  const items = NAV.filter((item) => item.roles.includes(user.role));
+
+  return (
+    <AppShell
+      header={{ height: 64 }}
+      navbar={{ width: 240, breakpoint: 'sm', collapsed: { mobile: !opened } }}
+      padding={{ base: 'md', sm: 'lg' }}
+    >
+      <AppShell.Header px="md">
+        <Group h="100%" justify="space-between" wrap="nowrap">
+          <Group gap="sm" wrap="nowrap">
+            <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label="Меню" />
+            <Link href="/" style={{ textDecoration: 'none' }}>
+              <Logo size={34} />
+            </Link>
+          </Group>
+          <Menu position="bottom-end" width={220}>
+            <Menu.Target>
+              <UnstyledButton>
+                <Group gap="xs" wrap="nowrap">
+                  <Avatar color="indigo" radius="xl" size={36}>
+                    {user.firstName[0]}
+                    {user.lastName[0]}
+                  </Avatar>
+                  <div style={{ lineHeight: 1.1 }}>
+                    <Text fz="sm" fw={600} visibleFrom="xs">
+                      {user.firstName} {user.lastName}
+                    </Text>
+                    <Text fz="xs" c="dimmed" visibleFrom="xs">
+                      {ROLE_LABELS[user.role]}
+                    </Text>
+                  </div>
+                  <IconChevronDown size={16} />
+                </Group>
+              </UnstyledButton>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Label>{user.email}</Menu.Label>
+              <Menu.Item color="red" leftSection={<IconLogout size={16} />} onClick={logout}>
+                Вийти
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
+        </Group>
+      </AppShell.Header>
+
+      <AppShell.Navbar p="sm">
+        {items.map((item) => (
+          <NavLink
+            key={item.href}
+            component={Link}
+            href={item.href}
+            label={item.label}
+            leftSection={<item.icon size={20} stroke={1.6} />}
+            active={pathname.startsWith(item.href)}
+            variant="light"
+            style={{ borderRadius: 'var(--mantine-radius-md)' }}
+            mb={4}
+          />
+        ))}
+      </AppShell.Navbar>
+
+      <AppShell.Main bg={BRAND.background}>{children}</AppShell.Main>
+    </AppShell>
+  );
+}

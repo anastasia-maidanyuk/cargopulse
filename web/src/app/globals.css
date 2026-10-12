@@ -1,0 +1,7 @@
+body {
+  background: var(--mantine-color-body);
+}
+
+.clickable-row {
+  cursor: pointer;
+}
