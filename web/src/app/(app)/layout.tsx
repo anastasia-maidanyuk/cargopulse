@@ -4,6 +4,7 @@ import { AppShell, Avatar, Burger, Center, Group, Loader, Menu, NavLink, Text, U
 import { useDisclosure } from '@mantine/hooks';
 import {
   IconBuildingStore,
+  IconChartBar,
   IconChevronDown,
   IconLogout,
   IconMapPin,
@@ -34,6 +35,7 @@ const NAV: NavItem[] = [
   { href: '/orders', label: 'Замовлення', icon: IconPackage, roles: ['admin', 'manager', 'driver'] },
   { href: '/trips', label: 'Рейси', icon: IconTruckDelivery, roles: ['admin', 'manager', 'driver'] },
   { href: '/routes', label: 'Маршрути', icon: IconRoute, roles: ['admin', 'manager'] },
+  { href: '/reports', label: 'Звіти', icon: IconChartBar, roles: ['admin', 'manager'] },
   { href: '/clients', label: 'Клієнти', icon: IconBuildingStore, roles: ['admin', 'manager'] },
   { href: '/points', label: 'Точки доставки', icon: IconMapPin, roles: ['admin', 'manager'] },
   { href: '/vehicles', label: 'Транспорт', icon: IconTruck, roles: ['admin', 'manager'] },

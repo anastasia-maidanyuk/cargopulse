@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; color: #1E1B4B; font-size: 10.5px; margin: 0; }
+  header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #4F46E5; padding-bottom: 10px; margin-bottom: 14px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand b { font-size: 20px; letter-spacing: -0.02em; }
+  .brand b span { color: #4F46E5; }
+  .meta { text-align: right; color: #64748B; }
+  .meta strong { display: block; color: #1E1B4B; font-size: 13px; }
+  h2 { font-size: 13px; margin: 18px 0 8px; color: #312E81; }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .card { background: #EEF2FF; border-radius: 8px; padding: 9px 11px; }
+  .card small { color: #64748B; display: block; }
+  .card b { font-size: 17px; display: block; margin-top: 3px; }
+  .chips { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid #E2E8F0; border-radius: 12px; padding: 2px 9px; color: #475569; }
+  .chart { display: flex; align-items: flex-end; gap: 3px; height: 120px; border-bottom: 1px solid #CBD5E1; padding: 0 4px; }
+  .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+  .bars { display: flex; align-items: flex-end; gap: 1px; height: 100%; width: 100%; justify-content: center; }
+  .bar { width: 40%; border-radius: 2px 2px 0 0; min-height: 1px; }
+  .planned { background: #6366F1; }
+  .delivered { background: #F43F5E; }
+  .labels { display: flex; gap: 3px; padding: 0 4px; }
+  .labels span { flex: 1; text-align: center; font-size: 7.5px; color: #64748B; }
+  .legend { margin-top: 6px; color: #475569; }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin: 0 4px 0 10px; vertical-align: -1px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { background: #4F46E5; color: #fff; text-align: left; padding: 5px 6px; font-weight: 600; }
+  td { padding: 4px 6px; border-bottom: 1px solid #E2E8F0; }
+  tr:nth-child(even) td { background: #F8FAFC; }
+  .num { text-align: right; white-space: nowrap; }
+  .empty { color: #94A3B8; text-align: center; padding: 10px; }
+  section { page-break-inside: avoid; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#4F46E5"/><path d="M27 15.5 A10 10 0 1 0 27 32.5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M25 24 V34 M25 14 H31 a5 5 0 0 1 0 10 H25" fill="none" stroke="#FB7185" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <b>Cargo<span>Pulse</span></b>
+  </div>
+  <div class="meta"><strong>Аналітичний звіт</strong>Період: {{periodLabel}}<br>Сформовано: {{generatedAt}}</div>
+</header>
+
+<section>
+  <h2>Зведені показники</h2>
+  <div class="cards">
+    <div class="card"><small>Замовлень</small><b>{{num summary.ordersTotal}}</b></div>
+    <div class="card"><small>Доставлено</small><b>{{num summary.delivered}}</b></div>
+    <div class="card"><small>Доставлено вчасно</small><b>{{pct summary.onTimeRate}}</b></div>
+    <div class="card"><small>Вага вантажу, кг</small><b>{{num summary.totalWeightKg}}</b></div>
+    <div class="card"><small>Рейсів</small><b>{{num summary.tripsTotal}}</b></div>
+    <div class="card"><small>Завершено рейсів</small><b>{{num summary.tripsCompleted}}</b></div>
+    <div class="card"><small>Пробіг, км</small><b>{{num summary.distanceKm}}</b></div>
+    <div class="card"><small>Сер. завантаження</small><b>{{pct summary.avgLoadPercent}}</b></div>
+  </div>
+  <div class="chips">{{#each statuses}}<span class="chip">{{label}}: <b>{{value}}</b></span>{{/each}}</div>
+</section>
+
+<section>
+  <h2>Динаміка замовлень</h2>
+  <div class="chart">
+    {{#each dynamics}}<div class="col"><div class="bars"><div class="bar planned" style="height:{{plannedHeight}}%"></div><div class="bar delivered" style="height:{{deliveredHeight}}%"></div></div></div>{{/each}}
+  </div>
+  <div class="labels">{{#each dynamics}}<span>{{label}}</span>{{/each}}</div>
+  <div class="legend"><i class="planned"></i>заплановано<i class="delivered"></i>доставлено</div>
+</section>
+
+<section>
+  <h2>Робота водіїв</h2>
+  <table>
+    <tr><th>Водій</th><th class="num">Рейсів</th><th class="num">Пробіг, км</th><th class="num">Доставлено</th><th class="num">Затримано</th><th class="num">Вчасно</th></tr>
+    {{#each drivers}}<tr><td>{{driverName}}</td><td class="num">{{trips}}</td><td class="num">{{num distanceKm}}</td><td class="num">{{delivered}}</td><td class="num">{{delayed}}</td><td class="num">{{pct onTimeRate}}</td></tr>
+    {{else}}<tr><td colspan="6" class="empty">Немає даних</td></tr>{{/each}}
+  </table>
+</section>
+
+<section>
+  <h2>Використання транспорту</h2>
+  <table>
+    <tr><th>Модель</th><th>Номер</th><th class="num">Рейсів</th><th class="num">Пробіг за період, км</th><th class="num">Сер. завантаження</th><th>Статус</th></tr>
+    {{#each vehicles}}<tr><td>{{model}}</td><td>{{licensePlate}}</td><td class="num">{{trips}}</td><td class="num">{{num distanceKm}}</td><td class="num">{{pct avgLoadPercent}}</td><td>{{statusLabel}}</td></tr>
+    {{else}}<tr><td colspan="6" class="empty">Немає даних</td></tr>{{/each}}
+  </table>
+</section>
+
+<section>
+  <h2>Рейси</h2>
+  <table>
+    <tr><th>№</th><th>Виїзд</th><th>Маршрут</th><th>Водій</th><th class="num">Зупинок</th><th class="num">Доставлено</th><th class="num">Км</th><th class="num">Завант.</th><th>Статус</th></tr>
+    {{#each trips}}<tr><td>{{tripId}}</td><td>{{departure}}</td><td>{{routeName}}</td><td>{{driverName}}</td><td class="num">{{stops}}</td><td class="num">{{delivered}}</td><td class="num">{{num distanceKm}}</td><td class="num">{{pct loadPercent}}</td><td>{{statusLabel}}</td></tr>
+    {{else}}<tr><td colspan="9" class="empty">Рейсів за період немає</td></tr>{{/each}}
+  </table>
+</section>
+</body>
+</html>

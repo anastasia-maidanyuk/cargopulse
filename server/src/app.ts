@@ -9,6 +9,7 @@ import { authRouter } from './modules/auth/auth.router.js';
 import { clientsRouter } from './modules/clients/clients.router.js';
 import { ordersRouter } from './modules/orders/orders.router.js';
 import { pointsRouter } from './modules/points/points.router.js';
+import { reportsRouter } from './modules/reports/reports.router.js';
 import { routesRouter } from './modules/routes/routes.router.js';
 import { tripsRouter } from './modules/trips/trips.router.js';
 import { usersRouter } from './modules/users/users.router.js';
@@ -43,6 +44,7 @@ export function createApp() {
   app.use('/api/routes', routesRouter);
   app.use('/api/orders', ordersRouter);
   app.use('/api/trips', tripsRouter);
+  app.use('/api/reports', reportsRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ message: 'Not found' });

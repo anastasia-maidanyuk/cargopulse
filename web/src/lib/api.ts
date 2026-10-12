@@ -53,6 +53,25 @@ function buildUrl(path: string, query?: Record<string, QueryValue>) {
   return `/api${path}${qs ? `?${qs}` : ''}`;
 }
 
+/** Downloads a file response and saves it under the name from Content-Disposition. */
+export async function downloadFile(path: string, query?: Record<string, QueryValue>, fallbackName = 'download') {
+  const send = () => fetch(buildUrl(path, query));
+  let res = await send();
+  if (res.status === 401 && (await refreshSession())) res = await send();
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new ApiError(res.status, data?.message ?? 'Download failed', data?.errors ?? []);
+  }
+  const disposition = res.headers.get('Content-Disposition') ?? '';
+  const fileName = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await res.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, query } = options;
   const send = () =>
