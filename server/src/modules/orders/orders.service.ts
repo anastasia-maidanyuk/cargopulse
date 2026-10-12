@@ -3,6 +3,7 @@ import { query, withTransaction } from '../../db/pool.js';
 import { badRequest, forbidden, notFound } from '../../lib/http-error.js';
 import { dateString, idParam, pagedQuery, pageQuerySchema, sqlWhere, updateById } from '../../lib/sql.js';
 import type { UserRole } from '../../lib/tokens.js';
+import { notifyRoles } from '../notifications/notifications.service.js';
 import {
   assertTransition,
   DRIVER_TRANSITIONS,
@@ -60,6 +61,8 @@ export async function listOrders(actor: Actor, q: z.infer<typeof orderListSchema
 
 async function findOrder(id: number) {
   const [order] = await query<{
+    number: string;
+    clientName: string;
     status: OrderStatus;
     clientId: string;
     pointId: string;
@@ -144,6 +147,14 @@ export async function changeOrderStatus(actor: Actor, id: number, to: OrderStatu
     assertTransition(order.status, to);
   }
   await withTransaction((db) => setOrdersStatus(db, [id], to, actor.id, { clearTrip: to === 'cancelled' }));
+  if (actor.role === 'driver' && to === 'delayed') {
+    await notifyRoles(['admin', 'manager'], {
+      type: 'order_delayed',
+      title: `Затримка доставки ${order.number}`,
+      body: order.clientName,
+      link: order.tripId ? `/trips/${order.tripId}` : '/orders',
+    });
+  }
   return getOrder(actor, id);
 }
 

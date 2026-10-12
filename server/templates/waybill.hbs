@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: 'Times New Roman', serif; font-size: 11px; color: #000; margin: 0; }
+  .form { text-align: right; font-size: 9px; }
+  h1 { text-align: center; font-size: 15px; margin: 6px 0 2px; letter-spacing: 0.5px; }
+  .sub { text-align: center; margin-bottom: 10px; }
+  .row { display: flex; gap: 6px; margin: 3px 0; align-items: baseline; }
+  .row b { white-space: nowrap; font-weight: normal; }
+  .val { flex: 1; border-bottom: 1px solid #000; padding: 0 4px; min-height: 15px; font-weight: bold; }
+  .hint { font-size: 8px; text-align: center; color: #333; margin-top: -2px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { border: 1px solid #000; padding: 4px 5px; vertical-align: top; }
+  th { font-weight: normal; font-size: 9.5px; text-align: center; }
+  .num { text-align: right; }
+  .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 30px; margin-top: 18px; }
+  .sign div { border-top: 1px solid #000; padding-top: 2px; font-size: 9px; text-align: center; }
+  .stamp { font-size: 9px; margin-top: 2px; }
+  .brand { font-size: 9px; color: #555; margin-top: 16px; }
+</style>
+</head>
+<body>
+  <div class="form">Типова форма № 1-ТН</div>
+  <h1>ТОВАРНО-ТРАНСПОРТНА НАКЛАДНА № {{order.number}}</h1>
+  <div class="sub">від {{date}} р.</div>
+
+  <div class="row"><b>Автомобіль</b><span class="val">{{trip.vehicleModel}}, {{trip.licensePlate}}</span><b>Причіп / напівпричіп</b><span class="val">—</span></div>
+  <div class="row"><b>Вид перевезень</b><span class="val">автомобільні вантажні перевезення, рейс № {{trip.id}}</span></div>
+  <div class="row"><b>Автомобільний перевізник</b><span class="val">{{carrier.name}}, код ЄДРПОУ {{carrier.edrpou}}, {{carrier.address}}</span></div>
+  <div class="row"><b>Водій</b><span class="val">{{trip.driverName}}</span><b>посвідчення водія</b><span class="val">{{trip.licenseNumber}}</span></div>
+  <div class="row"><b>Замовник</b><span class="val">{{order.clientName}}{{#if order.clientEdrpou}}, код ЄДРПОУ {{order.clientEdrpou}}{{/if}}</span></div>
+  <div class="row"><b>Вантажовідправник</b><span class="val">{{carrier.name}} (склад)</span></div>
+  <div class="row"><b>Вантажоодержувач</b><span class="val">{{order.clientName}} — {{order.pointName}}</span></div>
+  <div class="row"><b>Пункт навантаження</b><span class="val">{{depotAddress}}</span></div>
+  <div class="row"><b>Пункт розвантаження</b><span class="val">{{order.city}}, {{order.address}}</span></div>
+  <div class="row"><b>Переадресування вантажу</b><span class="val">—</span></div>
+
+  <table>
+    <tr>
+      <th style="width:4%">№</th><th>Найменування вантажу</th><th style="width:11%">Од. виміру</th><th style="width:11%">Кількість місць</th>
+      <th style="width:13%">Маса брутто, кг</th><th style="width:12%">Об’єм, м³</th><th style="width:16%">Документи з вантажем</th>
+    </tr>
+    <tr>
+      <td>1</td><td>Вантаж за замовленням {{order.number}}{{#if order.comment}}. {{order.comment}}{{/if}}</td><td>місце</td>
+      <td class="num">{{order.places}}</td><td class="num">{{order.weight}}</td><td class="num">{{order.volume}}</td><td>—</td>
+    </tr>
+    <tr><td></td><td><b>Усього</b></td><td></td><td class="num"><b>{{order.places}}</b></td><td class="num"><b>{{order.weight}}</b></td><td class="num"><b>{{order.volume}}</b></td><td></td></tr>
+  </table>
+
+  <div class="row" style="margin-top:10px"><b>Усього відпущено на загальну суму</b><span class="val"></span></div>
+  <div class="row"><b>Супровідні документи на вантаж</b><span class="val">подорожній лист № {{trip.id}}</span></div>
+  <div class="row"><b>Транспортні послуги, які надаються автомобільним перевізником</b><span class="val">перевезення вантажу</span></div>
+
+  <div class="sign">
+    <div>Здав (відповідальна особа вантажовідправника)<div class="stamp">М. П.</div></div>
+    <div>Прийняв водій / експедитор<br>{{trip.driverName}}</div>
+    <div>Здав водій / експедитор<br>{{trip.driverName}}</div>
+    <div>Прийняв (відповідальна особа вантажоодержувача)<div class="stamp">М. П.</div></div>
+  </div>
+
+  <table>
+    <tr><th colspan="4">Вантажно-розвантажувальні операції</th></tr>
+    <tr><th>Операція</th><th>Час прибуття</th><th>Час вибуття</th><th>Підпис відповідальної особи</th></tr>
+    <tr><td>Навантаження</td><td>{{departure}}</td><td></td><td></td></tr>
+    <tr><td>Розвантаження</td><td></td><td></td><td></td></tr>
+  </table>
+  <div class="brand">Сформовано в CargoPulse · рейс № {{trip.id}} · {{trip.routeName}}</div>
+</body>
+</html>

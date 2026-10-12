@@ -7,8 +7,11 @@ import { query } from './db/pool.js';
 import { HttpError } from './lib/http-error.js';
 import { authRouter } from './modules/auth/auth.router.js';
 import { clientsRouter } from './modules/clients/clients.router.js';
+import { documentsRouter } from './modules/documents/documents.router.js';
+import { notificationsRouter } from './modules/notifications/notifications.router.js';
 import { ordersRouter } from './modules/orders/orders.router.js';
 import { pointsRouter } from './modules/points/points.router.js';
+import { proofsRouter } from './modules/proofs/proofs.router.js';
 import { reportsRouter } from './modules/reports/reports.router.js';
 import { routesRouter } from './modules/routes/routes.router.js';
 import { tripsRouter } from './modules/trips/trips.router.js';
@@ -45,6 +48,9 @@ export function createApp() {
   app.use('/api/orders', ordersRouter);
   app.use('/api/trips', tripsRouter);
   app.use('/api/reports', reportsRouter);
+  app.use('/api/notifications', notificationsRouter);
+  app.use('/api', documentsRouter);
+  app.use('/api', proofsRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ message: 'Not found' });
@@ -60,6 +66,11 @@ export function createApp() {
     }
     if (err instanceof HttpError) {
       res.status(err.status).json({ message: err.message });
+      return;
+    }
+    if (err?.name === 'MulterError') {
+      const message = err.code === 'LIMIT_FILE_SIZE' ? 'File is too large (max 10 MB)' : err.message;
+      res.status(400).json({ message });
       return;
     }
     if (typeof err?.code === 'string' && PG_ERRORS[err.code]) {

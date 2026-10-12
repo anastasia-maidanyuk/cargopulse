@@ -1,9 +1,6 @@
 import ExcelJS from 'exceljs';
 import Handlebars from 'handlebars';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { type Browser, launch } from 'puppeteer';
+import { renderPdf } from '../../lib/pdf.js';
 import {
   formatDate,
   formatDateTime,
@@ -155,28 +152,14 @@ export async function reportToXlsx(report: FullReport): Promise<Buffer> {
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
 
-const templatePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../templates/report.hbs');
-let compiledTemplate: HandlebarsTemplateDelegate | null = null;
-let browserPromise: Promise<Browser> | null = null;
-
 Handlebars.registerHelper('num', (v: number | null) => formatNumber(v));
 Handlebars.registerHelper('pct', (v: number | null) => formatPercent(v));
 
-/** One headless Chrome for the whole process, started on first PDF. */
-function getBrowser() {
-  browserPromise ??= launch({ headless: true, args: ['--no-sandbox'] }).catch((error) => {
-    browserPromise = null;
-    throw error;
-  });
-  return browserPromise;
-}
-
 export async function reportToPdf(report: FullReport): Promise<Buffer> {
-  compiledTemplate ??= Handlebars.compile(await readFile(templatePath, 'utf8'));
   const { summary } = report;
   const maxDynamics = Math.max(1, ...report.dynamics.map((d) => d.planned));
 
-  const html = compiledTemplate({
+  return renderPdf('report', {
     periodLabel: `${formatDate(report.period.from)} — ${formatDate(report.period.to)}`,
     generatedAt: formatDateTime(new Date()),
     summary,
@@ -190,24 +173,12 @@ export async function reportToPdf(report: FullReport): Promise<Buffer> {
     drivers: report.drivers,
     vehicles: report.vehicles.map((v) => ({ ...v, statusLabel: VEHICLE_STATUS_LABELS[v.status] ?? v.status })),
     trips: report.trips.map((t) => ({ ...t, departure: formatDateTime(t.departureAt), statusLabel: TRIP_STATUS_LABELS[t.status] ?? t.status })),
+  }, {
+    margin: { top: '16mm', bottom: '16mm', left: '14mm', right: '14mm' },
+    displayHeaderFooter: true,
+    headerTemplate: '<span></span>',
+    footerTemplate:
+      '<div style="width:100%;font-size:8px;color:#64748B;padding:0 14mm;display:flex;justify-content:space-between">' +
+      '<span>CargoPulse · аналітичний звіт</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>',
   });
-
-  const browser = await getBrowser();
-  const page = await browser.newPage();
-  try {
-    await page.setContent(html, { waitUntil: 'load' });
-    const pdf = await page.pdf({
-      format: 'A4',
-      printBackground: true,
-      margin: { top: '16mm', bottom: '16mm', left: '14mm', right: '14mm' },
-      displayHeaderFooter: true,
-      headerTemplate: '<span></span>',
-      footerTemplate:
-        '<div style="width:100%;font-size:8px;color:#64748B;padding:0 14mm;display:flex;justify-content:space-between">' +
-        '<span>CargoPulse · аналітичний звіт</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>',
-    });
-    return Buffer.from(pdf);
-  } finally {
-    await page.close();
-  }
 }

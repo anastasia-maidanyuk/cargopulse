@@ -4,6 +4,7 @@ import { roundTripKm } from '../../lib/geo.js';
 import { badRequest, forbidden, notFound } from '../../lib/http-error.js';
 import { dateString, idParam, pagedQuery, pageQuerySchema, sqlWhere } from '../../lib/sql.js';
 import type { UserRole } from '../../lib/tokens.js';
+import { notifyRoles } from '../notifications/notifications.service.js';
 import { setOrdersStatus } from '../orders/order-status.js';
 import { depot } from '../routes/routes.service.js';
 
@@ -179,11 +180,15 @@ export async function getTrip(actor: Actor, id: number) {
   const orders = await query(
     `SELECT o.id, o.number, o.status, o.weight_kg AS "weightKg", o.volume_m3 AS "volumeM3", o.places,
             o.comment, c.name AS "clientName", p.name AS "pointName", p.city, p.address,
-            p.latitude, p.longitude, rp.position
+            p.latitude, p.longitude, rp.position,
+            lp.id AS "proofId", lp.status AS "proofStatus"
      FROM orders o
      JOIN clients c ON c.id = o.client_id
      JOIN delivery_points p ON p.id = o.point_id
      LEFT JOIN route_points rp ON rp.point_id = p.id
+     LEFT JOIN LATERAL (
+       SELECT dp.id, dp.status FROM delivery_proofs dp WHERE dp.order_id = o.id ORDER BY dp.created_at DESC LIMIT 1
+     ) lp ON true
      WHERE o.trip_id = $1
      ORDER BY rp.position NULLS LAST, o.id`,
     [id]
@@ -224,5 +229,12 @@ export async function changeTripStatus(actor: Actor, id: number, to: TripStatus)
     }
     await query('UPDATE trips SET status = $2 WHERE id = $1', [id, to], db);
   });
+  if (actor.role === 'driver' && (to === 'in_progress' || to === 'completed')) {
+    await notifyRoles(['admin', 'manager'], {
+      type: 'trip_status',
+      title: to === 'in_progress' ? `Рейс №${id} розпочато` : `Рейс №${id} завершено`,
+      link: `/trips/${id}`,
+    });
+  }
   return getTrip(actor, id);
 }

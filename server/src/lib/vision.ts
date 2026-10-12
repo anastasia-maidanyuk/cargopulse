@@ -1,0 +1,71 @@
+import { GoogleGenAI } from '@google/genai';
+import { z } from 'zod';
+import { env } from '../config/env.js';
+
+export const waybillCheckSchema = z.object({
+  isWaybill: z.boolean().describe('The photo shows a consignment note (ТТН), not another document or a random picture'),
+  hasStamp: z.boolean().describe('A stamp or seal impression of the consignee is visible'),
+  hasSignature: z.boolean().describe('A handwritten signature is present in the consignee ("Прийняв") section'),
+  recognizedAddress: z.string().nullable().describe('Unloading address as read from the document, or null'),
+  addressMatches: z.boolean().describe('The unloading address on the document is the expected one'),
+  confidence: z.number().min(0).max(1).describe('Overall confidence that this is a valid signed proof of delivery for the order'),
+  issues: z.array(z.string()).describe('Short list of problems in Ukrainian, empty if none'),
+});
+
+export type WaybillCheck = z.infer<typeof waybillCheckSchema>;
+
+export interface ExpectedWaybill {
+  orderNumber: string;
+  clientName: string;
+  city: string;
+  address: string;
+}
+
+/** Any multimodal model that can check a waybill photo; chosen by environment variables. */
+export interface VisionProvider {
+  readonly name: string;
+  checkWaybill(image: Buffer, mimeType: string, expected: ExpectedWaybill): Promise<WaybillCheck>;
+}
+
+const prompt = (e: ExpectedWaybill) => `You verify proof-of-delivery photos for a Ukrainian logistics company.
+The photo should show a signed Ukrainian consignment note ("товарно-транспортна накладна", ТТН, form 1-ТН).
+Expected document: number ${e.orderNumber}; consignee ${e.clientName}; unloading point ${e.city}, ${e.address}.
+Check the photo and fill every field of the JSON schema:
+- isWaybill: true only for a consignment note, false for any other document or picture;
+- hasStamp: an ink stamp or seal of the consignee is visible (an empty "М. П." label does not count);
+- hasSignature: there is a handwritten signature in the consignee's receiving section;
+- recognizedAddress: the unloading address exactly as written on the document, or null if unreadable;
+- addressMatches: the unloading address refers to the same place as expected (ignore abbreviations such as "вул."/"вулиця", letter case and punctuation);
+- confidence: from 0 to 1, how sure you are that this is a valid signed proof of delivery for this order;
+- issues: short problems in Ukrainian, for example "немає печатки одержувача"; empty array if everything is fine.`;
+
+const AI_TIMEOUT_MS = 30_000;
+
+class GeminiVisionProvider implements VisionProvider {
+  readonly name = `gemini:${env.GEMINI_MODEL}`;
+  private readonly ai = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY! });
+
+  async checkWaybill(image: Buffer, mimeType: string, expected: ExpectedWaybill) {
+    const response = await this.ai.models.generateContent({
+      model: env.GEMINI_MODEL,
+      contents: [{ role: 'user', parts: [{ inlineData: { mimeType, data: image.toString('base64') } }, { text: prompt(expected) }] }],
+      config: {
+        // A driver waits for the answer, so a slow model must not block the upload for long
+        abortSignal: AbortSignal.timeout(AI_TIMEOUT_MS),
+        temperature: 0,
+        responseMimeType: 'application/json',
+        responseJsonSchema: z.toJSONSchema(waybillCheckSchema),
+      },
+    });
+    // The model is asked for structured output, but its answer is still validated before use
+    return waybillCheckSchema.parse(JSON.parse(response.text ?? ''));
+  }
+}
+
+export const visionProvider: VisionProvider | null = env.GEMINI_API_KEY ? new GeminiVisionProvider() : null;
+
+export const AUTO_APPROVE_CONFIDENCE = 0.8;
+
+export function isAutoApproved(check: WaybillCheck) {
+  return check.isWaybill && check.hasStamp && check.hasSignature && check.addressMatches && check.confidence >= AUTO_APPROVE_CONFIDENCE;
+}
