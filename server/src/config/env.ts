@@ -7,11 +7,19 @@ const envSchema = z
     PORT: z.coerce.number().default(4000),
     DATABASE_URL: z.url(),
     JWT_SECRET: z.string().min(32),
+    // Key for AES-256-GCM encryption of TOTP secrets (any string of 32+ characters, hashed to 256 bits)
+    TOTP_ENCRYPTION_KEY: z.string().min(32),
+    TOTP_ISSUER: z.string().default('CargoPulse'),
     CLIENT_URL: z.url().default('http://localhost:3000'),
     // Depot (warehouse) where every trip starts and ends; defaults to Kyiv centre
     DEPOT_LAT: z.coerce.number().min(-90).max(90).default(50.4501),
     DEPOT_LNG: z.coerce.number().min(-180).max(180).default(30.5234),
     DEPOT_ADDRESS: z.string().default('м. Київ, вул. Складська, 1'),
+    // Road distances and travel times: OSRM (public demo server by default, can be self-hosted) or straight lines
+    ROUTING_PROVIDER: z.enum(['osrm', 'haversine']).default('osrm'),
+    OSRM_URL: z.url().default('https://router.project-osrm.org'),
+    // Unloading time at each stop, used for estimated arrival times
+    SERVICE_MINUTES_PER_STOP: z.coerce.number().int().min(0).max(240).default(15),
     // Carrier details printed on waybills and trip sheets
     COMPANY_NAME: z.string().default('ТОВ «КаргоПульс»'),
     COMPANY_EDRPOU: z.string().default('00000000'),
@@ -26,7 +34,9 @@ const envSchema = z
     S3_SECRET_ACCESS_KEY: z.string().optional(),
     // Gemini model used to check photos of signed waybills; without a key every photo goes to manual review
     GEMINI_API_KEY: z.string().optional(),
-    GEMINI_MODEL: z.string().default('gemini-3.8-flash'),
+    GEMINI_MODEL: z.string().default('gemini-3.5-flash'),
+    // Used when the main model is overloaded or unavailable
+    GEMINI_FALLBACK_MODEL: z.string().default('gemini-flash-latest'),
     SEED_ADMIN_EMAIL: z.email().optional(),
     SEED_ADMIN_PASSWORD: z.string().min(8).optional(),
   })

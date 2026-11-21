@@ -10,6 +10,11 @@ routesRouter.get('/', async (req, res) => {
   res.json(await service.listRoutes(service.routeListSchema.parse(req.query)));
 });
 
+// Suggests the order of points; nothing is saved until the route is updated with the chosen order
+routesRouter.post('/optimize', async (req, res) => {
+  res.json(await service.optimizeOrder(service.optimizeSchema.parse(req.body).pointIds));
+});
+
 routesRouter.get('/:id', async (req, res) => {
   res.json(await service.getRoute(parseId(req.params.id)));
 });

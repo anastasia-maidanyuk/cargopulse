@@ -16,6 +16,7 @@ export const PROOF_STATUSES = ['pending', 'approved', 'needs_review', 'rejected'
 export const proofListSchema = z.object({
   status: z.enum(PROOF_STATUSES).optional(),
   orderId: idParam.optional(),
+  tripId: idParam.optional(),
 });
 export const reviewSchema = z.object({
   decision: z.enum(['approved', 'rejected']),
@@ -34,6 +35,7 @@ interface OrderForProof {
   city: string;
   address: string;
   driverId: string | null;
+  tripId: string | null;
   tripStatus: string | null;
 }
 
@@ -53,7 +55,7 @@ const PROOF_FROM = `delivery_proofs dp
 async function loadOrder(orderId: number) {
   const [order] = await query<OrderForProof>(
     `SELECT o.id, o.number, o.status, c.name AS "clientName", p.city, p.address,
-            t.driver_id AS "driverId", t.status AS "tripStatus"
+            t.driver_id AS "driverId", o.trip_id AS "tripId", t.status AS "tripStatus"
      FROM orders o JOIN clients c ON c.id = o.client_id JOIN delivery_points p ON p.id = o.point_id
      LEFT JOIN trips t ON t.id = o.trip_id WHERE o.id = $1`,
     [orderId]
@@ -107,41 +109,91 @@ export async function uploadProof(actor: Actor, orderId: number, file: { buffer:
     [orderId, key, actor.id]
   );
 
+  if (!visionProvider) {
+    await finishCheck(id, order, actor, false, { error: 'AI check is not configured', issues: ['Автоматична перевірка недоступна'] });
+  } else {
+    // The model may answer in a few seconds or in a minute, so the driver doesn't wait for it:
+    // the photo stays "pending" and the result arrives as a notification
+    void runAiCheck(id, order, actor, image);
+  }
+  return publicProof(await getProof(id));
+}
+
+async function runAiCheck(proofId: string, order: OrderForProof, uploadedBy: Actor, image: Buffer) {
   let aiResult: Record<string, unknown>;
   let approved = false;
-  if (!visionProvider) {
-    aiResult = { error: 'AI check is not configured', issues: ['Автоматична перевірка недоступна'] };
-  } else {
-    try {
-      const check = await visionProvider.checkWaybill(image, 'image/jpeg', {
-        orderNumber: order.number,
-        clientName: order.clientName,
-        city: order.city,
-        address: order.address,
-      });
-      approved = isAutoApproved(check);
-      aiResult = { ...check, provider: visionProvider.name };
-    } catch (error) {
-      console.error('AI check failed', error);
-      aiResult = { error: 'AI check failed', issues: ['Не вдалося виконати автоматичну перевірку'], provider: visionProvider.name };
-    }
+  try {
+    const check = await visionProvider!.checkWaybill(image, 'image/jpeg', {
+      orderNumber: order.number,
+      clientName: order.clientName,
+      city: order.city,
+      address: order.address,
+    });
+    approved = isAutoApproved(check);
+    const { model, ...result } = check;
+    aiResult = { ...result, provider: `gemini:${model}` };
+  } catch (error) {
+    console.error('AI check failed', error);
+    aiResult = { error: 'AI check failed', issues: ['Не вдалося виконати автоматичну перевірку'], provider: visionProvider!.name };
   }
+  await finishCheck(proofId, order, uploadedBy, approved, aiResult).catch((error) => console.error('Saving AI check failed', error));
+}
 
+/** Stores the check result: approves the delivery or sends the photo to managers, and tells the driver. */
+async function finishCheck(proofId: string, order: OrderForProof, uploadedBy: Actor, approved: boolean, aiResult: Record<string, unknown>) {
   await withTransaction(async (db) => {
-    await query('UPDATE delivery_proofs SET status = $2, ai_result = $3 WHERE id = $1', [id, approved ? 'approved' : 'needs_review', aiResult], db);
-    if (approved && order.status !== 'delivered') await setOrdersStatus(db, [orderId], 'delivered', actor.id);
+    await query('UPDATE delivery_proofs SET status = $2, ai_result = $3 WHERE id = $1', [proofId, approved ? 'approved' : 'needs_review', aiResult], db);
+    if (!approved) return;
+    // The order may have changed while the model was thinking, so its current status is checked
+    const [current] = await query<{ status: string }>('SELECT status FROM orders WHERE id = $1 FOR UPDATE', [order.id], db);
+    if (current && ['in_transit', 'delayed'].includes(current.status)) {
+      await setOrdersStatus(db, [Number(order.id)], 'delivered', uploadedBy.id);
+    }
   });
 
-  if (!approved) {
-    const issues = (aiResult.issues as string[] | undefined)?.join('; ');
+  const issues = (aiResult.issues as string[] | undefined)?.join('; ');
+  const link = order.tripId ? `/trips/${order.tripId}` : undefined;
+  if (approved) {
+    await notifyUsers([uploadedBy.id], {
+      type: 'proof_approved',
+      title: `Фото ТТН ${order.number} підтверджено автоматично`,
+      body: 'Доставку зараховано',
+      link,
+    });
+    return;
+  }
+  await notifyRoles(['admin', 'manager'], {
+    type: 'proof_review',
+    title: `Фото ТТН ${order.number} потребує перевірки`,
+    body: issues || 'Автоматична перевірка не підтвердила документ',
+    link: '/proofs',
+  });
+  // Without AI the driver already sees the status in the upload response; managers see it in the review queue
+  if (visionProvider && uploadedBy.role === 'driver') {
+    await notifyUsers([uploadedBy.id], {
+      type: 'proof_sent_to_review',
+      title: `Фото ТТН ${order.number} передано менеджеру`,
+      body: issues || 'Автоматична перевірка не підтвердила документ',
+      link,
+    });
+  }
+}
+
+/** Checks interrupted by a server restart would stay "pending" forever, so they go to a manager. */
+export async function recoverPendingProofs() {
+  const rows = await query<{ id: string }>(
+    `UPDATE delivery_proofs
+     SET status = 'needs_review', ai_result = '{"error": "AI check was interrupted", "issues": ["Автоматичну перевірку перервано"]}'
+     WHERE status = 'pending' RETURNING id`
+  );
+  if (rows.length) {
     await notifyRoles(['admin', 'manager'], {
       type: 'proof_review',
-      title: `Фото ТТН ${order.number} потребує перевірки`,
-      body: issues || 'Автоматична перевірка не підтвердила документ',
+      title: `Фото ТТН потребують перевірки: ${rows.length}`,
+      body: 'Автоматичну перевірку перервано перезапуском сервера',
       link: '/proofs',
     });
   }
-  return publicProof(await getProof(id));
 }
 
 export async function listProofs(actor: Actor, q: z.infer<typeof proofListSchema>) {
@@ -158,6 +210,10 @@ export async function listProofs(actor: Actor, q: z.infer<typeof proofListSchema
   if (q.orderId) {
     params.push(q.orderId);
     where.push(`dp.order_id = $${params.length}`);
+  }
+  if (q.tripId) {
+    params.push(q.tripId);
+    where.push(`o.trip_id = $${params.length}`);
   }
   return query(
     `SELECT ${PROOF_SELECT} FROM ${PROOF_FROM} ${where.length ? `WHERE ${where.join(' AND ')}` : ''}

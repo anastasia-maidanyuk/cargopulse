@@ -24,7 +24,8 @@ export interface ExpectedWaybill {
 /** Any multimodal model that can check a waybill photo; chosen by environment variables. */
 export interface VisionProvider {
   readonly name: string;
-  checkWaybill(image: Buffer, mimeType: string, expected: ExpectedWaybill): Promise<WaybillCheck>;
+  /** Returns the check and the name of the model that answered */
+  checkWaybill(image: Buffer, mimeType: string, expected: ExpectedWaybill): Promise<WaybillCheck & { model: string }>;
 }
 
 const prompt = (e: ExpectedWaybill) => `You verify proof-of-delivery photos for a Ukrainian logistics company.
@@ -39,19 +40,30 @@ Check the photo and fill every field of the JSON schema:
 - confidence: from 0 to 1, how sure you are that this is a valid signed proof of delivery for this order;
 - issues: short problems in Ukrainian, for example "немає печатки одержувача"; empty array if everything is fine.`;
 
-const AI_TIMEOUT_MS = 30_000;
+// The check runs in the background after the upload, so the model gets enough time even under high load;
+// whatever isn't answered within the total budget goes to a manager
+const AI_TOTAL_TIMEOUT_MS = 150_000;
+const AI_ATTEMPT_TIMEOUT_MS = 60_000;
+
+/** Overload (503), rate limit (429) and timeouts are worth another attempt; bad requests are not. */
+function isTransient(error: unknown) {
+  const status = (error as { status?: number })?.status;
+  const name = (error as { name?: string })?.name;
+  return status === 429 || (typeof status === 'number' && status >= 500) || name === 'TimeoutError' || name === 'AbortError';
+}
 
 class GeminiVisionProvider implements VisionProvider {
   readonly name = `gemini:${env.GEMINI_MODEL}`;
   private readonly ai = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY! });
+  /** Main model, then the fallback one if the main model stays overloaded */
+  private readonly models = [...new Set([env.GEMINI_MODEL, env.GEMINI_FALLBACK_MODEL])];
 
-  async checkWaybill(image: Buffer, mimeType: string, expected: ExpectedWaybill) {
+  private async ask(model: string, image: Buffer, mimeType: string, expected: ExpectedWaybill, deadline: number) {
     const response = await this.ai.models.generateContent({
-      model: env.GEMINI_MODEL,
+      model,
       contents: [{ role: 'user', parts: [{ inlineData: { mimeType, data: image.toString('base64') } }, { text: prompt(expected) }] }],
       config: {
-        // A driver waits for the answer, so a slow model must not block the upload for long
-        abortSignal: AbortSignal.timeout(AI_TIMEOUT_MS),
+        abortSignal: AbortSignal.timeout(Math.max(1000, Math.min(AI_ATTEMPT_TIMEOUT_MS, deadline - Date.now()))),
         temperature: 0,
         responseMimeType: 'application/json',
         responseJsonSchema: z.toJSONSchema(waybillCheckSchema),
@@ -59,6 +71,23 @@ class GeminiVisionProvider implements VisionProvider {
     });
     // The model is asked for structured output, but its answer is still validated before use
     return waybillCheckSchema.parse(JSON.parse(response.text ?? ''));
+  }
+
+  async checkWaybill(image: Buffer, mimeType: string, expected: ExpectedWaybill) {
+    const deadline = Date.now() + AI_TOTAL_TIMEOUT_MS;
+    let lastError: unknown;
+    for (const model of this.models) {
+      for (let attempt = 0; attempt < 2 && Date.now() < deadline; attempt++) {
+        try {
+          return { ...(await this.ask(model, image, mimeType, expected, deadline)), model };
+        } catch (error) {
+          lastError = error;
+          if (!isTransient(error)) throw error;
+          await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+        }
+      }
+    }
+    throw lastError;
   }
 }
 

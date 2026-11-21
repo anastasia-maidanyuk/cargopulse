@@ -29,6 +29,9 @@ const PG_ERRORS: Record<string, { status: number; message: string }> = {
 
 export function createApp() {
   const app = express();
+  // Requests come through the Next.js proxy (same host or Docker network), so the client IP for
+  // login rate limiting is taken from X-Forwarded-For set by that proxy
+  app.set('trust proxy', 'loopback, uniquelocal');
 
   app.use(cors({ origin: env.CLIENT_URL, credentials: true }));
   app.use(express.json());

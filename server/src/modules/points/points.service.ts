@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { query } from '../../db/pool.js';
 import { notFound } from '../../lib/http-error.js';
 import { idParam, pagedQuery, pageQuerySchema, sqlWhere, updateById } from '../../lib/sql.js';
+import { recalcRoutesWithPoint } from '../routes/routes.service.js';
 
 export const pointSchema = z.object({
   clientId: idParam,
@@ -64,6 +65,7 @@ export async function updatePoint(id: number, data: Partial<PointInput>) {
     latitude: 'latitude',
     longitude: 'longitude',
   });
+  if (data.latitude !== undefined || data.longitude !== undefined) await recalcRoutesWithPoint(id);
   return getPoint(id);
 }
 

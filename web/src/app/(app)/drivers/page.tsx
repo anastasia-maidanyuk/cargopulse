@@ -116,6 +116,7 @@ function DriverForm({ driver, onDone }: { driver: Driver | null; onDone: () => v
       licenseNumber: driver?.licenseNumber ?? '',
       licenseExpiry: driver?.licenseExpiry ?? (null as string | null),
       isActive: driver?.isActive ?? true,
+      resetTwoFactor: false,
     },
     validate: {
       firstName: (v) => (v.trim().length >= 2 ? null : "Вкажіть ім'я"),
@@ -147,6 +148,7 @@ function DriverForm({ driver, onDone }: { driver: Driver | null; onDone: () => v
             phone: v.phone || null,
             isActive: v.isActive,
             password: v.password || undefined,
+            twoFactorEnabled: v.resetTwoFactor ? false : undefined,
             driver: license,
           },
         },
@@ -183,6 +185,14 @@ function DriverForm({ driver, onDone }: { driver: Driver | null; onDone: () => v
             label="Обліковий запис активний"
             description="Деактивований водій не зможе увійти в систему"
             {...form.getInputProps('isActive', { type: 'checkbox' })}
+          />
+        )}
+        {driver?.twoFactorEnabled && (
+          <Switch
+            label="Скинути двофакторну автентифікацію"
+            description="Якщо водій втратив телефон із застосунком-автентифікатором; після збереження вхід буде лише за паролем"
+            color="red"
+            {...form.getInputProps('resetTwoFactor', { type: 'checkbox' })}
           />
         )}
         <FormButtons onCancel={onDone} loading={create.isPending || update.isPending} />

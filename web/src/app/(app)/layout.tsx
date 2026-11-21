@@ -9,10 +9,12 @@ import {
   IconLogout,
   IconMapPin,
   IconPackage,
+  IconPhotoCheck,
   IconRoute,
   IconSteeringWheel,
   IconTruck,
   IconTruckDelivery,
+  IconUserCircle,
   type Icon,
 } from '@tabler/icons-react';
 import Link from 'next/link';
@@ -20,6 +22,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { Logo } from '@/components/logo';
+import { NotificationsBell } from '@/components/notifications-bell';
 import { ROLE_LABELS } from '@/lib/labels';
 import { BRAND } from '@/theme';
 import type { UserRole } from '@/lib/types';
@@ -34,6 +37,7 @@ interface NavItem {
 const NAV: NavItem[] = [
   { href: '/orders', label: 'Замовлення', icon: IconPackage, roles: ['admin', 'manager', 'driver'] },
   { href: '/trips', label: 'Рейси', icon: IconTruckDelivery, roles: ['admin', 'manager', 'driver'] },
+  { href: '/proofs', label: 'Фото ТТН', icon: IconPhotoCheck, roles: ['admin', 'manager'] },
   { href: '/routes', label: 'Маршрути', icon: IconRoute, roles: ['admin', 'manager'] },
   { href: '/reports', label: 'Звіти', icon: IconChartBar, roles: ['admin', 'manager'] },
   { href: '/clients', label: 'Клієнти', icon: IconBuildingStore, roles: ['admin', 'manager'] },
@@ -78,6 +82,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               <Logo size={34} />
             </Link>
           </Group>
+          <Group gap="xs" wrap="nowrap">
+          <NotificationsBell />
           <Menu position="bottom-end" width={220}>
             <Menu.Target>
               <UnstyledButton>
@@ -100,11 +106,15 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             </Menu.Target>
             <Menu.Dropdown>
               <Menu.Label>{user.email}</Menu.Label>
+              <Menu.Item component={Link} href="/profile" leftSection={<IconUserCircle size={16} />}>
+                Мій профіль
+              </Menu.Item>
               <Menu.Item color="red" leftSection={<IconLogout size={16} />} onClick={logout}>
                 Вийти
               </Menu.Item>
             </Menu.Dropdown>
           </Menu>
+          </Group>
         </Group>
       </AppShell.Header>
 

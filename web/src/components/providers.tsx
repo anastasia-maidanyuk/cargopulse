@@ -30,7 +30,8 @@ export function Providers({ children }: { children: ReactNode }) {
       <DatesProvider settings={{ locale: 'uk', firstDayOfWeek: 1 }}>
         <QueryClientProvider client={queryClient}>
           <ModalsProvider labels={{ confirm: 'Підтвердити', cancel: 'Скасувати' }}>
-            <Notifications position="top-right" />
+            {/* Bottom corner, so toasts don't cover the notifications bell and the user menu in the header */}
+            <Notifications position="bottom-right" />
             <AuthProvider>{children}</AuthProvider>
           </ModalsProvider>
         </QueryClientProvider>

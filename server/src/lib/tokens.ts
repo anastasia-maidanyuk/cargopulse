@@ -17,7 +17,23 @@ export function signAccessToken(userId: string, role: UserRole) {
 }
 
 export function verifyAccessToken(token: string): AccessPayload {
-  return jwt.verify(token, env.JWT_SECRET) as AccessPayload;
+  const payload = jwt.verify(token, env.JWT_SECRET) as AccessPayload & { purpose?: string };
+  // An intermediate 2FA token must never work as an access token
+  if (payload.purpose) throw new Error('Not an access token');
+  return payload;
+}
+
+export const MFA_TTL_SECONDS = 5 * 60;
+
+/** Short-lived token issued after a correct password when the second factor is still required. */
+export function signMfaToken(userId: string) {
+  return jwt.sign({ purpose: 'mfa' }, env.JWT_SECRET, { subject: userId, expiresIn: MFA_TTL_SECONDS });
+}
+
+export function verifyMfaToken(token: string) {
+  const payload = jwt.verify(token, env.JWT_SECRET) as { sub: string; purpose?: string };
+  if (payload.purpose !== 'mfa') throw new Error('Not an MFA token');
+  return payload.sub;
 }
 
 export function generateRefreshToken() {

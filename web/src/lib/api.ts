@@ -28,7 +28,7 @@ interface RequestOptions {
   query?: Record<string, QueryValue>;
 }
 
-const NO_REFRESH = ['/auth/login', '/auth/refresh', '/auth/logout'];
+const NO_REFRESH = ['/auth/login', '/auth/refresh', '/auth/logout', '/auth/2fa/verify'];
 export const UNAUTHORIZED_EVENT = 'cargopulse:unauthorized';
 
 let refreshing: Promise<boolean> | null = null;
@@ -72,13 +72,40 @@ export async function downloadFile(path: string, query?: Record<string, QueryVal
   URL.revokeObjectURL(url);
 }
 
+/** Fetches a protected file (PDF, photo) and returns a local object URL for viewing. */
+export async function fetchFileUrl(path: string) {
+  const send = () => fetch(buildUrl(path));
+  let res = await send();
+  if (res.status === 401 && (await refreshSession())) res = await send();
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new ApiError(res.status, data?.message ?? 'Download failed', data?.errors ?? []);
+  }
+  return URL.createObjectURL(await res.blob());
+}
+
+/** Opens a protected file in a new tab. The tab is opened before the request so pop-up blockers allow it. */
+export async function openFile(path: string) {
+  const tab = window.open('', '_blank');
+  try {
+    const url = await fetchFileUrl(path);
+    if (tab) tab.location.href = url;
+    else window.location.href = url;
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
+}
+
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, query } = options;
+  // FormData (file uploads) is sent as multipart, the browser sets the boundary itself
+  const isForm = body instanceof FormData;
   const send = () =>
     fetch(buildUrl(path, query), {
       method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined || isForm ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
 
   let res = await send();

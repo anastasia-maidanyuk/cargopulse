@@ -2,6 +2,7 @@ import { env } from '../../config/env.js';
 import { query, withTransaction } from '../../db/pool.js';
 import { badRequest, forbidden, notFound } from '../../lib/http-error.js';
 import { renderPdf } from '../../lib/pdf.js';
+import { arrivalTimes, type StoredLeg } from '../../lib/routing.js';
 import { storage } from '../../lib/storage.js';
 import type { UserRole } from '../../lib/tokens.js';
 import { formatDate, formatDateTime, formatNumber } from '../reports/report-labels.js';
@@ -13,6 +14,9 @@ interface TripRow {
   status: string;
   departureAt: string;
   distanceKm: number | null;
+  durationMin: number | null;
+  legs: StoredLeg[] | null;
+  distanceSource: 'osrm' | 'haversine';
   routeName: string | null;
   driverId: string | null;
   driverName: string | null;
@@ -33,6 +37,7 @@ interface OrderRow {
   comment: string | null;
   clientName: string;
   clientEdrpou: string | null;
+  pointId: string;
   pointName: string;
   city: string;
   address: string;
@@ -45,6 +50,7 @@ const DOCUMENT_SELECT = `d.id, d.type, d.order_id AS "orderId", o.number AS "ord
 async function loadTrip(tripId: number) {
   const [trip] = await query<TripRow>(
     `SELECT t.id, t.status, t.departure_at AS "departureAt", t.distance_km AS "distanceKm", r.name AS "routeName",
+            t.duration_min AS "durationMin", t.route_legs AS "legs", COALESCE(t.distance_source, 'haversine') AS "distanceSource",
             t.driver_id AS "driverId", d.last_name || ' ' || d.first_name AS "driverName", dp.license_number AS "licenseNumber",
             v.model AS "vehicleModel", v.license_plate AS "licensePlate", v.type AS "vehicleType",
             v.capacity_kg AS "capacityKg", v.mileage_km AS "mileageKm"
@@ -70,7 +76,7 @@ export async function generateForTrip(actor: Actor, tripId: number) {
   if (trip.status === 'cancelled') throw badRequest('Documents are not generated for cancelled trips');
   const orders = await query<OrderRow>(
     `SELECT o.id, o.number, o.weight_kg AS "weightKg", o.volume_m3 AS "volumeM3", o.places, o.comment,
-            c.name AS "clientName", c.edrpou AS "clientEdrpou", p.name AS "pointName", p.city, p.address, rp.position
+            c.name AS "clientName", c.edrpou AS "clientEdrpou", p.id AS "pointId", p.name AS "pointName", p.city, p.address, rp.position
      FROM orders o
      JOIN clients c ON c.id = o.client_id
      JOIN delivery_points p ON p.id = o.point_id
@@ -82,6 +88,9 @@ export async function generateForTrip(actor: Actor, tripId: number) {
   if (orders.length === 0) throw badRequest('Trip has no orders');
 
   const carrier = { name: env.COMPANY_NAME, edrpou: env.COMPANY_EDRPOU, address: env.COMPANY_ADDRESS };
+  const arrivals = arrivalTimes(trip.departureAt, trip.legs, env.SERVICE_MINUTES_PER_STOP);
+  // "DD.MM.YYYY HH:mm" in Kyiv time -> "HH:mm"
+  const timeOf = (d: Date) => formatDateTime(d.toISOString()).slice(-5);
   const common = {
     carrier,
     depotAddress: env.DEPOT_ADDRESS,
@@ -101,9 +110,14 @@ export async function generateForTrip(actor: Actor, tripId: number) {
     key: `documents/trip-${tripId}/trip-sheet-${tripId}.pdf`,
     pdf: await renderPdf('trip-sheet', {
       ...common,
-      stops: orders.map((o, i) => ({ ...o, index: i + 1, weight: formatNumber(o.weightKg), volume: formatNumber(o.volumeM3) })),
+      stops: orders.map((o, i) => {
+        const at = arrivals.byPoint.get(String(o.pointId));
+        return { ...o, index: i + 1, weight: formatNumber(o.weightKg), volume: formatNumber(o.volumeM3), plannedArrival: at ? timeOf(at) : '' };
+      }),
       totals: { weight: formatNumber(totals.weight), volume: formatNumber(totals.volume), places: totals.places },
       mileage: formatNumber(trip.mileageKm),
+      plannedReturn: arrivals.returnAt ? timeOf(arrivals.returnAt) : '',
+      distanceNote: trip.distanceSource === 'osrm' ? 'за дорогами' : 'по прямій',
     }),
   });
   for (const o of orders) {

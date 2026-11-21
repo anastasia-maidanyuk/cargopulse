@@ -2,17 +2,19 @@
 
 import { Anchor, Badge, Button, Card, Center, Group, Loader, Paper, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import { modals } from '@mantine/modals';
-import { IconArrowLeft, IconBrandGoogleMaps, IconBuildingWarehouse, IconCheck, IconClock, IconPlayerPlay } from '@tabler/icons-react';
+import { IconArrowLeft, IconBrandGoogleMaps, IconBuildingWarehouse, IconCheck, IconClock, IconFileText, IconPlayerPlay } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useAuth } from '@/components/auth-provider';
 import { LoadBar } from '@/components/load-bar';
+import { ProofStatusBadge, ProofUpload } from '@/components/proof-upload';
 import { OrderStatusBadge, TripStatusBadge } from '@/components/status-badge';
+import { openDocument, TripDocuments, useTripDocuments } from '@/components/trip-documents';
 import { api, ApiError } from '@/lib/api';
-import { formatDateTime, formatNumber } from '@/lib/labels';
+import { DISTANCE_SOURCE_LABELS, formatDateTime, formatDuration, formatNumber, formatTime } from '@/lib/labels';
 import { notifyError, notifySuccess } from '@/lib/notify';
-import type { OrderStatus, TripDetails, TripStatus } from '@/lib/types';
+import type { OrderStatus, Proof, TripDetails, TripStatus } from '@/lib/types';
 
 function googleMapsUrl(trip: TripDetails) {
   const depot = `${trip.depot.latitude},${trip.depot.longitude}`;
@@ -30,6 +32,9 @@ export default function TripPage() {
   const queryClient = useQueryClient();
 
   const { data: trip, isLoading, error } = useQuery({ queryKey: ['trips', 'detail', id], queryFn: () => api<TripDetails>(`/trips/${id}`) });
+  const { data: docs = [] } = useTripDocuments(id);
+  // Newest first, so the first proof of an order is its latest photo
+  const { data: proofs = [] } = useQuery({ queryKey: ['proofs', 'trip', id], queryFn: () => api<Proof[]>('/proofs', { query: { tripId: id } }) });
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['trips'] });
@@ -139,7 +144,11 @@ export default function TripPage() {
       <SimpleGrid cols={{ base: 2, md: 4 }}>
         <Stat label="Водій" value={trip.driverName ?? '—'} />
         <Stat label="Транспорт" value={trip.vehicleModel ? `${trip.vehicleModel} · ${trip.licensePlate}` : '—'} />
-        <Stat label="Відстань (склад → точки → склад)" value={`${formatNumber(trip.distanceKm)} км`} />
+        <Stat
+          label="Відстань (склад → точки → склад)"
+          value={`${formatNumber(trip.distanceKm)} км · ${formatDuration(trip.durationMin)}`}
+          hint={`${DISTANCE_SOURCE_LABELS[trip.distanceSource]}${trip.straightDistanceKm != null && trip.distanceSource === 'osrm' ? `; по прямій ${formatNumber(trip.straightDistanceKm)} км` : ''}${trip.plannedReturnAt ? `; повернення ≈ ${formatTime(trip.plannedReturnAt)}` : ''}`}
+        />
         <Card withBorder padding="sm">
           <Text fz="xs" c="dimmed" mb={4}>
             Завантаження
@@ -147,6 +156,8 @@ export default function TripPage() {
           <LoadBar weight={trip.totalWeightKg} capacity={trip.capacityKg} />
         </Card>
       </SimpleGrid>
+
+      <TripDocuments tripId={trip.id} tripStatus={trip.status} canGenerate={isManager} />
 
       <Group justify="space-between" mt="sm">
         <Title order={2} fz="h4">
@@ -158,18 +169,43 @@ export default function TripPage() {
       </Group>
 
       <Stack gap="xs">
-        <StopRow index={0} title="Склад" subtitle="Початок і кінець рейсу" icon={<IconBuildingWarehouse size={18} />} />
+        <StopRow
+          index={0}
+          title="Склад"
+          subtitle="Початок і кінець рейсу"
+          hint={`Виїзд ${formatTime(trip.departureAt)}${trip.plannedReturnAt ? ` · повернення ≈ ${formatTime(trip.plannedReturnAt)}` : ''}`}
+          icon={<IconBuildingWarehouse size={18} />}
+        />
         {trip.orders.map((o, i) => {
           const canAct = trip.status === 'in_progress' && (o.status === 'in_transit' || o.status === 'delayed');
+          const proof = proofs.find((p) => p.orderId === o.id);
+          const waybill = docs.find((d) => d.type === 'waybill' && d.orderId === o.id);
+          // A new photo is needed until one is approved or while the last one waits for the manager
+          const canUpload =
+            trip.status === 'in_progress' &&
+            ['in_transit', 'delayed', 'delivered'].includes(o.status) &&
+            (!proof || proof.status === 'rejected');
           return (
             <StopRow
               key={o.id}
               index={i + 1}
               title={`${o.pointName} · ${o.clientName}`}
               subtitle={`${o.city}, ${o.address} · ${o.number} · ${formatNumber(o.weightKg)} кг, ${o.places} місц.${o.comment ? ` · ${o.comment}` : ''}`}
+              hint={
+                o.plannedArrivalAt
+                  ? `Прибуття ≈ ${formatTime(o.plannedArrivalAt)} · ${formatNumber(o.legDistanceKm)} км, ${formatDuration(o.legDurationMin)} ${i === 0 ? 'від складу' : 'від попередньої зупинки'}`
+                  : undefined
+              }
               right={
-                <Group gap="xs" wrap="nowrap">
+                <Group gap="xs" wrap="wrap" justify="flex-end">
                   <OrderStatusBadge status={o.status} />
+                  {proof && <ProofStatusBadge proof={proof} />}
+                  {waybill && (
+                    <Button size="compact-sm" variant="subtle" leftSection={<IconFileText size={14} />} onClick={() => openDocument(waybill)}>
+                      ТТН
+                    </Button>
+                  )}
+                  {canUpload && <ProofUpload orderId={o.id} label={proof ? 'Нове фото' : 'Фото ТТН'} />}
                   {canAct && (
                     <Button
                       size="compact-sm"
@@ -201,7 +237,7 @@ export default function TripPage() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <Card withBorder padding="sm">
       <Text fz="xs" c="dimmed" mb={4}>
@@ -210,6 +246,11 @@ function Stat({ label, value }: { label: string; value: string }) {
       <Text fw={600} fz="sm">
         {value}
       </Text>
+      {hint && (
+        <Text fz="xs" c="dimmed" mt={2}>
+          {hint}
+        </Text>
+      )}
     </Card>
   );
 }
@@ -218,12 +259,14 @@ function StopRow({
   index,
   title,
   subtitle,
+  hint,
   icon,
   right,
 }: {
   index: number;
   title: string;
   subtitle: string;
+  hint?: string;
   icon?: React.ReactNode;
   right?: React.ReactNode;
 }) {
@@ -241,6 +284,11 @@ function StopRow({
             <Text fz="xs" c="dimmed">
               {subtitle}
             </Text>
+            {hint && (
+              <Text fz="xs" c="indigo.7" mt={2}>
+                {hint}
+              </Text>
+            )}
           </div>
         </Group>
         {right}

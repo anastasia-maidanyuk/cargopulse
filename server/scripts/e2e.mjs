@@ -4,6 +4,7 @@
 import 'dotenv/config';
 import { spawn } from 'node:child_process';
 import { rm } from 'node:fs/promises';
+import { generateSync } from 'otplib';
 import pg from 'pg';
 import sharp from 'sharp';
 
@@ -15,8 +16,9 @@ const PORT = 4100;
 const BASE = `http://127.0.0.1:${PORT}`;
 const ADMIN = { email: 'e2e-admin@cargopulse.local', password: 'E2eAdmin12345' };
 const STORAGE_DIR = 'storage-e2e';
-// AI check is disabled so the scenario is deterministic: every photo goes to manual review
-const env = { ...process.env, DATABASE_URL: e2eUrl, PORT: String(PORT), SEED_ADMIN_EMAIL: ADMIN.email, SEED_ADMIN_PASSWORD: ADMIN.password, GEMINI_API_KEY: '', STORAGE_DIR };
+// AI check and road routing are disabled so the scenario is deterministic and needs no network:
+// every photo goes to manual review, distances are straight lines
+const env = { ...process.env, DATABASE_URL: e2eUrl, PORT: String(PORT), SEED_ADMIN_EMAIL: ADMIN.email, SEED_ADMIN_PASSWORD: ADMIN.password, GEMINI_API_KEY: '', ROUTING_PROVIDER: 'haversine', SERVICE_MINUTES_PER_STOP: '15', STORAGE_DIR };
 
 async function adminQuery(sql) {
   const client = new pg.Client({ connectionString: baseUrl });
@@ -93,6 +95,19 @@ async function scenario() {
 
   const route = await admin('POST', '/api/routes', { name: 'Південь', driverId: driver.id, vehicleId: vehicle.id, pointIds: points.map((p) => p.id) }, 201);
   check(route.points.length === 3 && route.distanceKm > 0, 'route distance calculated');
+  check(route.durationMin > 0 && route.distanceSource === 'haversine' && route.straightDistanceKm === route.distanceKm, 'route driving time and distance source stored');
+  const legsSum = route.points.reduce((sum, p) => sum + p.legDistanceKm, 0) + route.returnLeg.distanceKm;
+  check(Math.abs(legsSum - route.distanceKm) < 0.05, 'route legs add up to the route length');
+
+  // Order optimisation: a zigzag order is compared with nearest neighbour, 2-opt, Or-opt and the exact optimum
+  const zigzag = [points[2].id, points[0].id, points[1].id];
+  const opt = await admin('POST', '/api/routes/optimize', { pointIds: zigzag }, 200);
+  const methods = opt.results.map((r) => r.method).join();
+  check(methods === 'current,nearest_neighbour,two_opt,two_opt_or_opt,exact', 'all optimisation methods compared');
+  const exactResult = opt.results.find((r) => r.method === 'exact');
+  check(opt.results.every((r) => r.distanceKm >= exactResult.distanceKm - 0.01), 'no method beats the exact optimum');
+  check(opt.best.distanceKm <= opt.results[0].distanceKm && [...opt.best.pointIds].sort().join() === [...zigzag].map(String).sort().join(), 'best order is a permutation and not longer');
+  await admin('POST', '/api/routes/optimize', { pointIds: [points[0].id, points[0].id] }, 400);
   await admin('POST', '/api/routes', { name: 'Дубль', pointIds: [points[0].id] }, 409);
 
   const date = '2030-01-15';
@@ -110,10 +125,49 @@ async function scenario() {
   const tripId = gen.trips[0].tripId;
   const trip = await admin('GET', `/api/trips/${tripId}`);
   check(trip.orders.map((o) => o.pointName).join() === 'Оболонь,Позняки,Теремки', 'stops ordered by route');
+  const arrivals = trip.orders.map((o) => Date.parse(o.plannedArrivalAt));
+  check(
+    arrivals.every((t, i) => i === 0 || t > arrivals[i - 1]) && arrivals[0] > Date.parse(trip.departureAt) && Date.parse(trip.plannedReturnAt) > arrivals[2],
+    'planned arrival times grow along the route'
+  );
+  check(Date.parse(trip.orders[1].plannedArrivalAt) - arrivals[0] === (trip.orders[1].legDurationMin + 15) * 60000, 'arrival includes driving and unloading time');
+
+  check(gen.trips[0].documentsGenerated === true, 'documents generated together with the trip');
 
   const drv = client();
   await drv('POST', '/api/auth/login', driverAuth);
   await drv('GET', '/api/clients', null, 403);
+  await drv('POST', '/api/routes/optimize', { pointIds: [points[0].id, points[1].id] }, 403);
+  const assigned = await drv('GET', '/api/notifications');
+  check(assigned.items.some((n) => n.type === 'trip_assigned'), 'driver notified about the new trip');
+  check((await drv('GET', `/api/trips/${tripId}/documents`)).length === 4, 'trip documents exist right after generation');
+
+  // Two-factor authentication: setup, confirmation, two-step login, disabling
+  const setup = await drv('POST', '/api/auth/2fa/setup', null, 200);
+  check(typeof setup.secret === 'string' && setup.qr.startsWith('data:image/png;base64,'), '2FA setup returns secret and QR code');
+  await drv('POST', '/api/auth/2fa/enable', { code: '000000' }, 400);
+  const enabled = await drv('POST', '/api/auth/2fa/enable', { code: generateSync({ secret: setup.secret }) }, 200);
+  check(enabled.user.twoFactorEnabled === true, '2FA enabled after a correct code');
+  const mfaLogin = await fetch(`${BASE}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(driverAuth) });
+  const mfaBody = await mfaLogin.json();
+  check(mfaBody.mfaRequired === true && !mfaBody.user && mfaLogin.headers.getSetCookie().length === 0, 'password alone gives no session when 2FA is on');
+  const asAccess = await fetch(`${BASE}/api/auth/me`, { headers: { authorization: `Bearer ${mfaBody.mfaToken}` } });
+  check(asAccess.status === 401, 'intermediate 2FA token is not an access token');
+  const drv2 = client();
+  await drv2('POST', '/api/auth/2fa/verify', { mfaToken: mfaBody.mfaToken, code: '123456' }, 401);
+  const verified = await drv2('POST', '/api/auth/2fa/verify', { mfaToken: mfaBody.mfaToken, code: generateSync({ secret: setup.secret }) }, 200);
+  check(verified.user?.email === driverAuth.email, 'session opened after a correct code');
+  await drv2('GET', '/api/auth/me', null, 200);
+  const disabled = await drv('POST', '/api/auth/2fa/disable', { code: generateSync({ secret: setup.secret }) }, 200);
+  check(disabled.user.twoFactorEnabled === false, '2FA disabled with a correct code');
+
+  // Own password change keeps the current session and ends the others
+  const newPassword = 'Driver67890';
+  await drv('POST', '/api/auth/password', { currentPassword: 'wrong-password', newPassword }, 400);
+  await drv('POST', '/api/auth/password', { currentPassword: driverAuth.password, newPassword }, 200);
+  await drv2('POST', '/api/auth/refresh', null, 401);
+  await drv('GET', '/api/auth/me', null, 200);
+  driverAuth.password = newPassword;
   await drv('PATCH', `/api/trips/${tripId}/status`, { status: 'in_progress' });
   await drv('PATCH', `/api/orders/${orders[0].id}/status`, { status: 'delivered' });
   await drv('PATCH', `/api/orders/${orders[1].id}/status`, { status: 'delayed' });

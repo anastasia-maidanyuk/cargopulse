@@ -6,6 +6,7 @@ export interface User {
   firstName: string;
   lastName: string;
   role: UserRole;
+  twoFactorEnabled: boolean;
 }
 
 export interface Client {
@@ -55,6 +56,7 @@ export interface Driver {
   lastName: string;
   role: UserRole;
   isActive: boolean;
+  twoFactorEnabled: boolean;
   licenseNumber: string | null;
   licenseExpiry: string | null;
   onTrip: boolean;
@@ -105,7 +107,12 @@ export interface RoutePoint {
   latitude: number;
   longitude: number;
   clientName: string;
+  /** Road distance and time from the previous stop (or the depot) as stored with the route */
+  legDistanceKm?: number | null;
+  legDurationMin?: number | null;
 }
+
+export type DistanceSource = 'osrm' | 'haversine';
 
 export interface Route {
   id: string;
@@ -116,11 +123,15 @@ export interface Route {
   vehicleModel: string | null;
   licensePlate: string | null;
   pointsCount: number;
-  distanceKm: number;
+  distanceKm: number | null;
+  durationMin: number | null;
+  straightDistanceKm: number | null;
+  distanceSource: DistanceSource | null;
 }
 
 export interface RouteDetails extends Route {
   points: RoutePoint[];
+  returnLeg: { distanceKm: number; durationMin: number } | null;
 }
 
 export interface Trip {
@@ -128,6 +139,9 @@ export interface Trip {
   status: TripStatus;
   departureAt: string;
   distanceKm: number | null;
+  durationMin: number | null;
+  straightDistanceKm: number | null;
+  distanceSource: DistanceSource;
   routeId: string | null;
   routeName: string | null;
   driverId: string | null;
@@ -149,17 +163,22 @@ export interface TripStop {
   places: number;
   comment: string | null;
   clientName: string;
+  pointId: string;
   pointName: string;
   city: string;
   address: string;
   latitude: number;
   longitude: number;
   position: number | null;
+  legDistanceKm: number | null;
+  legDurationMin: number | null;
+  plannedArrivalAt: string | null;
 }
 
 export interface TripDetails extends Trip {
   depot: { latitude: number; longitude: number };
   orders: TripStop[];
+  plannedReturnAt: string | null;
 }
 
 export interface GenerateTripsResult {
@@ -172,7 +191,81 @@ export interface GenerateTripsResult {
     distanceKm: number;
     totalWeightKg: number;
     overloaded: boolean;
+    documentsGenerated: boolean;
   }[];
   skippedRoutes: string[];
   unassignedOrders: number;
+}
+
+export interface TripDocument {
+  id: string;
+  type: 'waybill' | 'trip_sheet';
+  orderId: string | null;
+  orderNumber: string | null;
+  tripId: string;
+  createdAt: string;
+}
+
+export type ProofStatus = 'pending' | 'approved' | 'needs_review' | 'rejected';
+
+export interface ProofAiResult {
+  isWaybill?: boolean;
+  hasStamp?: boolean;
+  hasSignature?: boolean;
+  recognizedAddress?: string | null;
+  addressMatches?: boolean;
+  confidence?: number;
+  issues?: string[];
+  provider?: string;
+  error?: string;
+}
+
+export interface Proof {
+  id: string;
+  orderId: string;
+  orderNumber: string;
+  orderStatus: OrderStatus;
+  clientName: string;
+  pointName: string;
+  city: string;
+  address: string;
+  tripId: string | null;
+  status: ProofStatus;
+  aiResult: ProofAiResult | null;
+  reviewComment: string | null;
+  reviewedAt: string | null;
+  uploadedBy: string | null;
+  reviewedBy: string | null;
+  createdAt: string;
+}
+
+export interface AppNotification {
+  id: string;
+  type: string;
+  title: string;
+  body: string | null;
+  link: string | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationList {
+  items: AppNotification[];
+  unread: number;
+}
+
+export type OptimizationMethod = 'current' | 'nearest_neighbour' | 'two_opt' | 'two_opt_or_opt' | 'exact';
+
+export interface OptimizationResult {
+  source: DistanceSource;
+  pointsCount: number;
+  results: { method: OptimizationMethod; pointIds: string[]; distanceKm: number; durationMin: number; timeMs: number }[];
+  best: {
+    method: OptimizationMethod;
+    pointIds: string[];
+    distanceKm: number;
+    durationMin: number;
+    savingKm: number;
+    savingPercent: number;
+  };
 }

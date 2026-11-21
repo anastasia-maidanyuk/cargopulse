@@ -1,10 +1,12 @@
 import { z } from 'zod';
-import { type Db, query, withTransaction } from '../../db/pool.js';
-import { roundTripKm } from '../../lib/geo.js';
+import { type Db, pool, query, withTransaction } from '../../db/pool.js';
+import { env } from '../../config/env.js';
+import { arrivalTimes, planRoundTrip, type StoredLeg } from '../../lib/routing.js';
 import { badRequest, forbidden, notFound } from '../../lib/http-error.js';
 import { dateString, idParam, pagedQuery, pageQuerySchema, sqlWhere } from '../../lib/sql.js';
 import type { UserRole } from '../../lib/tokens.js';
-import { notifyRoles } from '../notifications/notifications.service.js';
+import { generateForTrip } from '../documents/documents.service.js';
+import { notifyRoles, notifyUsers } from '../notifications/notifications.service.js';
 import { setOrdersStatus } from '../orders/order-status.js';
 import { depot } from '../routes/routes.service.js';
 
@@ -43,6 +45,8 @@ type Actor = { id: string; role: UserRole };
 
 const KYIV_DATE = `(t.departure_at AT TIME ZONE 'Europe/Kyiv')::date`;
 const SELECT = `t.id, t.status, t.departure_at AS "departureAt", t.distance_km AS "distanceKm",
+  t.duration_min AS "durationMin", t.straight_distance_km AS "straightDistanceKm",
+  COALESCE(t.distance_source, 'haversine') AS "distanceSource",
   t.route_id AS "routeId", r.name AS "routeName",
   t.driver_id AS "driverId", d.first_name || ' ' || d.last_name AS "driverName",
   t.vehicle_id AS "vehicleId", v.model AS "vehicleModel", v.license_plate AS "licensePlate",
@@ -55,8 +59,8 @@ const FROM = `trips t
   LEFT JOIN vehicles v ON v.id = t.vehicle_id`;
 
 async function recalcDistance(db: Db, tripId: number) {
-  const points = await query<{ latitude: number; longitude: number; position: number }>(
-    `SELECT DISTINCT ON (p.id) p.latitude, p.longitude, COALESCE(rp.position, 2147483647) AS position
+  const points = await query<{ id: string; latitude: number; longitude: number; position: number }>(
+    `SELECT DISTINCT ON (p.id) p.id, p.latitude, p.longitude, COALESCE(rp.position, 2147483647) AS position
      FROM orders o
      JOIN delivery_points p ON p.id = o.point_id
      LEFT JOIN route_points rp ON rp.point_id = p.id
@@ -66,15 +70,47 @@ async function recalcDistance(db: Db, tripId: number) {
     db
   );
   points.sort((a, b) => a.position - b.position);
-  const distanceKm = roundTripKm(depot, points);
-  await query('UPDATE trips SET distance_km = $2 WHERE id = $1', [tripId, distanceKm], db);
-  return distanceKm;
+  const plan = await planRoundTrip(depot, points);
+  const legs: StoredLeg[] = plan.legs.map((leg, i) => ({ pointId: points[i] ? String(points[i].id) : null, ...leg }));
+  await query(
+    `UPDATE trips SET distance_km = $2, duration_min = $3, straight_distance_km = $4, distance_source = $5, route_legs = $6
+     WHERE id = $1`,
+    [tripId, plan.distanceKm, plan.durationMin, plan.straightKm, plan.source, JSON.stringify(legs)],
+    db
+  );
+  return plan.distanceKm;
 }
 
 /**
- * Groups new orders for the date by regular routes and creates (or extends) one planned trip per route.
+ * Groups new orders for the date by regular routes, creates (or extends) one planned trip per route,
+ * then generates waybills and trip sheets and tells drivers about their trips.
  */
 export async function generateTrips(actor: Actor, input: z.infer<typeof generateSchema>) {
+  const result = await planTrips(actor, input);
+  const trips = [];
+  for (const trip of result.trips) {
+    // PDF generation runs after the commit: a failed document must not undo the planning
+    let documentsGenerated = true;
+    try {
+      await generateForTrip(actor, trip.tripId);
+    } catch (error) {
+      console.error(`Documents for trip ${trip.tripId} were not generated`, error);
+      documentsGenerated = false;
+    }
+    trips.push({ ...trip, documentsGenerated });
+    if (trip.driverId) {
+      await notifyUsers([trip.driverId], {
+        type: 'trip_assigned',
+        title: trip.created ? `Новий рейс №${trip.tripId} на ${input.date}` : `До рейсу №${trip.tripId} додано замовлення`,
+        body: `${trip.routeName}: замовлень додано ${trip.ordersAdded}`,
+        link: `/trips/${trip.tripId}`,
+      });
+    }
+  }
+  return { ...result, trips: trips.map(({ driverId: _d, ...t }) => t) };
+}
+
+async function planTrips(actor: Actor, input: z.infer<typeof generateSchema>) {
   return withTransaction(async (db) => {
     const candidates = await query<{ orderId: number; routeId: number; routeName: string; driverId: string | null; vehicleId: string | null }>(
       `SELECT o.id AS "orderId", r.id AS "routeId", r.name AS "routeName",
@@ -137,6 +173,7 @@ export async function generateTrips(actor: Actor, input: z.infer<typeof generate
       );
       trips.push({
         tripId: trip.id,
+        driverId,
         routeName,
         created,
         ordersAdded: orderIds.length,
@@ -165,7 +202,7 @@ export async function listTrips(actor: Actor, q: z.infer<typeof tripListSchema>)
 }
 
 async function findTrip(id: number, db?: Db) {
-  const [trip] = await query<{ status: TripStatus; driverId: string | null; vehicleId: string | null; distanceKm: number | null }>(
+  const [trip] = await query<{ status: TripStatus; departureAt: string; driverId: string | null; vehicleId: string | null; distanceKm: number | null }>(
     `SELECT ${SELECT} FROM ${FROM} WHERE t.id = $1`,
     [id],
     db
@@ -175,11 +212,18 @@ async function findTrip(id: number, db?: Db) {
 }
 
 export async function getTrip(actor: Actor, id: number) {
-  const trip = await findTrip(id);
+  let trip = await findTrip(id);
   if (actor.role === 'driver' && trip.driverId !== actor.id) throw forbidden();
-  const orders = await query(
+  // Trips planned before road distances were stored get them on first view; finished trips keep their
+  // distance because it was already added to the vehicle mileage
+  const [stored] = await query<{ source: string | null }>('SELECT distance_source AS source FROM trips WHERE id = $1', [id]);
+  if (!stored.source && (trip.status === 'planned' || trip.status === 'in_progress')) {
+    await recalcDistance(pool, id);
+    trip = await findTrip(id);
+  }
+  const orders = await query<{ pointId: string }>(
     `SELECT o.id, o.number, o.status, o.weight_kg AS "weightKg", o.volume_m3 AS "volumeM3", o.places,
-            o.comment, c.name AS "clientName", p.name AS "pointName", p.city, p.address,
+            o.comment, c.name AS "clientName", p.id AS "pointId", p.name AS "pointName", p.city, p.address,
             p.latitude, p.longitude, rp.position,
             lp.id AS "proofId", lp.status AS "proofStatus"
      FROM orders o
@@ -193,7 +237,25 @@ export async function getTrip(actor: Actor, id: number) {
      ORDER BY rp.position NULLS LAST, o.id`,
     [id]
   );
-  return { ...trip, depot, orders };
+  const [{ legs }] = await query<{ legs: StoredLeg[] | null }>('SELECT route_legs AS legs FROM trips WHERE id = $1', [id]);
+  return { ...trip, depot, ...withArrivalTimes(trip.departureAt, legs, orders) };
+}
+
+/** Adds the leg to each stop and the planned arrival; orders to the same point share the stop. */
+function withArrivalTimes<T extends { pointId: string }>(departureAt: string, legs: StoredLeg[] | null, orders: T[]) {
+  const { byPoint, returnAt } = arrivalTimes(departureAt, legs, env.SERVICE_MINUTES_PER_STOP);
+  return {
+    orders: orders.map((o) => {
+      const leg = legs?.find((l) => l.pointId === String(o.pointId));
+      return {
+        ...o,
+        legDistanceKm: leg?.distanceKm ?? null,
+        legDurationMin: leg?.durationMin ?? null,
+        plannedArrivalAt: byPoint.get(String(o.pointId))?.toISOString() ?? null,
+      };
+    }),
+    plannedReturnAt: returnAt?.toISOString() ?? null,
+  };
 }
 
 export async function changeTripStatus(actor: Actor, id: number, to: TripStatus) {

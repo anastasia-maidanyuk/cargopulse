@@ -1,6 +1,6 @@
 'use client';
 
-import { ActionIcon, Badge, Button, Group, Modal, Paper, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { ActionIcon, Badge, Button, Group, Modal, Paper, Select, SimpleGrid, Stack, Text, TextInput, Tooltip } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { IconArrowDown, IconArrowUp, IconPlus, IconX } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
@@ -9,12 +9,13 @@ import { type Column, DataTable } from '@/components/data-table';
 import { DriverSelect, VehicleSelect } from '@/components/entity-select';
 import { FormButtons } from '@/components/form-buttons';
 import { PageHeader } from '@/components/page-header';
+import { RouteOptimizer } from '@/components/route-optimizer';
 import { RowActions } from '@/components/row-actions';
 import { SearchInput } from '@/components/search-input';
 import { useCrud } from '@/hooks/use-crud';
 import { usePagedList } from '@/hooks/use-paged-list';
 import { api, type Page } from '@/lib/api';
-import { formatNumber } from '@/lib/labels';
+import { DISTANCE_SOURCE_LABELS, formatDuration, formatNumber } from '@/lib/labels';
 import { notifyError, notifySuccess } from '@/lib/notify';
 import type { DeliveryPoint, Route, RouteDetails } from '@/lib/types';
 
@@ -45,7 +46,22 @@ export default function RoutesPage() {
         ),
     },
     { key: 'points', title: 'Точок', align: 'center', render: (r) => <Badge color="gray">{r.pointsCount}</Badge> },
-    { key: 'distance', title: 'Довжина, км', align: 'right', render: (r) => formatNumber(r.distanceKm) },
+    {
+      key: 'distance',
+      title: 'Довжина, км',
+      align: 'right',
+      render: (r) => (
+        <Tooltip
+          label={`${DISTANCE_SOURCE_LABELS[r.distanceSource ?? 'haversine']}; по прямій ${formatNumber(r.straightDistanceKm)} км`}
+          disabled={r.distanceKm == null}
+        >
+          <Text fz="sm" span>
+            {formatNumber(r.distanceKm)}
+          </Text>
+        </Tooltip>
+      ),
+    },
+    { key: 'duration', title: 'Час у дорозі', align: 'right', render: (r) => formatDuration(r.durationMin) },
     {
       key: 'actions',
       title: '',
@@ -116,6 +132,8 @@ interface SelectedPoint {
   city: string;
   address: string;
   clientName: string;
+  legDistanceKm?: number | null;
+  legDurationMin?: number | null;
 }
 
 function RouteForm({ route, onDone }: { route: RouteDetails | null; onDone: () => void }) {
@@ -137,6 +155,9 @@ function RouteForm({ route, onDone }: { route: RouteDetails | null; onDone: () =
     initialValues: { name: route?.name ?? '', driverId: route?.driverId ?? null, vehicleId: route?.vehicleId ?? null },
     validate: { name: (v) => (v.trim().length >= 2 ? null : 'Вкажіть назву') },
   });
+
+  // Stored legs are valid only while the points keep the saved order
+  const savedOrder = !!route && points.map((p) => p.id).join() === route.points.map((p) => p.id).join();
 
   const addPoint = (id: string | null) => {
     const p = available?.items.find((x) => x.id === id);
@@ -196,6 +217,11 @@ function RouteForm({ route, onDone }: { route: RouteDetails | null; onDone: () =
                       <Text fz="xs" c="dimmed">
                         {p.clientName} · {p.city}, {p.address}
                       </Text>
+                      {savedOrder && p.legDistanceKm != null && (
+                        <Text fz="xs" c="indigo.7">
+                          {i === 0 ? 'від складу' : 'від попередньої точки'}: {formatNumber(p.legDistanceKm)} км · {formatDuration(p.legDurationMin)}
+                        </Text>
+                      )}
                     </div>
                   </Group>
                   <Group gap={2} wrap="nowrap">
@@ -226,6 +252,31 @@ function RouteForm({ route, onDone }: { route: RouteDetails | null; onDone: () =
           <Text fz="xs" c="dimmed" mt={4}>
             Показано лише точки, які ще не входять до інших маршрутів.
           </Text>
+          <RouteOptimizer
+            pointIds={points.map((p) => p.id)}
+            pointNames={Object.fromEntries(points.map((p) => [p.id, p.name]))}
+            onApply={(order) => {
+              setPoints((prev) => order.map((id) => prev.find((p) => p.id === id)!).filter(Boolean));
+              notifySuccess('Порядок точок змінено. Збережіть маршрут, щоб застосувати його до нових рейсів');
+            }}
+          />
+          {route && route.distanceKm != null && (
+            <Paper withBorder px="sm" py={8} mt="sm">
+              {savedOrder ? (
+                <Text fz="sm">
+                  Склад → точки → склад: <b>{formatNumber(route.distanceKm)} км</b>, у дорозі {formatDuration(route.durationMin)}
+                  {route.returnLeg && ` (повернення ${formatNumber(route.returnLeg.distanceKm)} км)`}.{' '}
+                  <Text span c="dimmed" fz="xs">
+                    {DISTANCE_SOURCE_LABELS[route.distanceSource ?? 'haversine']}; по прямій {formatNumber(route.straightDistanceKm)} км
+                  </Text>
+                </Text>
+              ) : (
+                <Text fz="sm" c="dimmed">
+                  Довжину й час маршруту буде перераховано після збереження.
+                </Text>
+              )}
+            </Paper>
+          )}
         </div>
 
         <FormButtons onCancel={onDone} loading={create.isPending || update.isPending} />

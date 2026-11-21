@@ -36,8 +36,8 @@
     <div class="row"><b>Виїзд із гаража</b><span class="val">{{departure}}</span></div>
     <div class="row"><b>Показ спідометра при виїзді, км</b><span class="val">{{mileage}}</span></div>
     <div class="row"><b>Показ спідометра при поверненні, км</b><span class="val"></span></div>
-    <div class="row"><b>Плановий пробіг, км</b><span class="val">{{trip.distance}}</span></div>
-    <div class="row"><b>Повернення в гараж</b><span class="val"></span></div>
+    <div class="row"><b>Плановий пробіг, км</b><span class="val">{{trip.distance}} ({{distanceNote}})</span></div>
+    <div class="row"><b>Повернення в гараж (план / факт)</b><span class="val">{{plannedReturn}} / </span></div>
   </div>
 
   <h2>Завдання водієві</h2>
@@ -45,12 +45,12 @@
     <tr>
       <th style="width:4%">№</th><th>Вантажоодержувач, пункт розвантаження</th><th style="width:11%">ТТН</th>
       <th style="width:8%">Місць</th><th style="width:11%">Маса, кг</th><th style="width:9%">Об’єм, м³</th>
-      <th style="width:11%">Час прибуття</th><th style="width:12%">Підпис, печатка</th>
+      <th style="width:11%">Час прибуття (план / факт)</th><th style="width:12%">Підпис, печатка</th>
     </tr>
     {{#each stops}}
     <tr>
       <td>{{index}}</td><td><b>{{clientName}}</b> — {{pointName}}<br>{{city}}, {{address}}</td><td>{{number}}</td>
-      <td class="num">{{places}}</td><td class="num">{{weight}}</td><td class="num">{{volume}}</td><td></td><td></td>
+      <td class="num">{{places}}</td><td class="num">{{weight}}</td><td class="num">{{volume}}</td><td>{{plannedArrival}} / </td><td></td>
     </tr>
     {{/each}}
     <tr><td></td><td><b>Усього</b> (пункт навантаження: {{depotAddress}})</td><td></td><td class="num"><b>{{totals.places}}</b></td><td class="num"><b>{{totals.weight}}</b></td><td class="num"><b>{{totals.volume}}</b></td><td></td><td></td></tr>
