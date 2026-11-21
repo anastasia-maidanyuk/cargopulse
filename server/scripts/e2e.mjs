@@ -196,6 +196,17 @@ async function scenario() {
   const emailOff = await drv('POST', '/api/auth/2fa/email/disable', { password: driverAuth.password }, 200);
   check(emailOff.user.twoFactorEnabled === false, 'e-mail 2FA disabled with the password');
 
+  // The QR code of the authenticator setup is valid for 2 minutes only
+  const lateSetup = await drv('POST', '/api/auth/2fa/setup', null, 200);
+  check(lateSetup.expiresInSeconds === 120, 'QR code lifetime is returned');
+  const db = new pg.Client({ connectionString: e2eUrl });
+  await db.connect();
+  await db.query(`UPDATE users SET totp_setup_expires_at = now() - interval '1 second' WHERE email = $1`, [driverAuth.email]);
+  await db.end();
+  await drv('POST', '/api/auth/2fa/enable', { code: generateSync({ secret: lateSetup.secret }) }, 400);
+  await drv('POST', '/api/auth/2fa/enable', { code: generateSync({ secret: lateSetup.secret }) }, 400);
+  check((await drv('GET', '/api/auth/me')).user.twoFactorEnabled === false, 'expired QR code can not enable 2FA');
+
   // Own password change keeps the current session and ends the others
   const newPassword = 'Driver67890';
   await drv('POST', '/api/auth/password', { currentPassword: 'wrong-password', newPassword }, 400);

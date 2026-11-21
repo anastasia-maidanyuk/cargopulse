@@ -1,9 +1,9 @@
 'use client';
 
-import { Alert, Badge, Button, Card, Code, Group, Image, PasswordInput, PinInput, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { Alert, Badge, Button, Card, Code, Group, Image, PasswordInput, PinInput, Progress, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { IconDeviceMobile, IconMail, IconShieldOff } from '@tabler/icons-react';
-import { useState } from 'react';
+import { IconClockX, IconDeviceMobile, IconMail, IconRefresh, IconShieldOff } from '@tabler/icons-react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { PageHeader } from '@/components/page-header';
 import { api } from '@/lib/api';
@@ -15,7 +15,10 @@ interface TwoFactorSetup {
   secret: string;
   uri: string;
   qr: string;
+  expiresInSeconds: number;
 }
+
+const formatSeconds = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 /** What the card is doing now: idle, setting up one of the methods, or turning protection off */
 type Step = 'idle' | 'totp-setup' | 'email-setup' | 'disable';
@@ -30,6 +33,14 @@ function TwoFactorCard() {
   const [busy, setBusy] = useState(false);
   // Changing the key remounts the code input, which clears it and puts the cursor back after an error
   const [attempt, setAttempt] = useState(0);
+  // Seconds left before the QR code expires; counted from the server's lifetime, not the device clock
+  const [qrLeft, setQrLeft] = useState(0);
+
+  useEffect(() => {
+    if (step !== 'totp-setup' || qrLeft <= 0) return;
+    const timer = setTimeout(() => setQrLeft((s) => s - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [step, qrLeft]);
 
   if (!user) return null;
 
@@ -58,7 +69,10 @@ function TwoFactorCard() {
 
   const startTotp = () =>
     run(async () => {
-      setSetup(await api<TwoFactorSetup>('/auth/2fa/setup', { method: 'POST' }));
+      const data = await api<TwoFactorSetup>('/auth/2fa/setup', { method: 'POST' });
+      setSetup(data);
+      setQrLeft(data.expiresInSeconds);
+      setCode('');
       setStep('totp-setup');
     });
 
@@ -156,16 +170,42 @@ function TwoFactorCard() {
           </Button>
         )
       ) : step === 'totp-setup' && setup ? (
-        <Stack gap="md">
-          <Text fz="sm">1. Відскануйте QR-код у застосунку-автентифікаторі.</Text>
-          <Image src={setup.qr} alt="QR-код для застосунку-автентифікатора" w={200} h={200} radius="md" />
-          <Text fz="xs" c="dimmed">
-            Якщо камера недоступна, введіть ключ вручну: <Code>{setup.secret}</Code>
-          </Text>
-          <Text fz="sm">2. Введіть шестизначний код, який показує застосунок:</Text>
-          {codeInput}
-          {cancel}
-        </Stack>
+        qrLeft > 0 ? (
+          <Stack gap="md">
+            <Text fz="sm">1. Відскануйте QR-код у застосунку-автентифікаторі.</Text>
+            <Image src={setup.qr} alt="QR-код для застосунку-автентифікатора" w={200} h={200} radius="md" />
+            <Stack gap={4} w={200}>
+              <Progress
+                value={(qrLeft / setup.expiresInSeconds) * 100}
+                color={qrLeft <= 30 ? 'red' : 'indigo'}
+                size="sm"
+                aria-label="Час дії QR-коду"
+              />
+              <Text fz="xs" c={qrLeft <= 30 ? 'red' : 'dimmed'}>
+                QR-код дійсний ще {formatSeconds(qrLeft)}
+              </Text>
+            </Stack>
+            <Text fz="xs" c="dimmed">
+              Якщо камера недоступна, введіть ключ вручну: <Code>{setup.secret}</Code>
+            </Text>
+            <Text fz="sm">2. Введіть шестизначний код, який показує застосунок:</Text>
+            {codeInput}
+            {cancel}
+          </Stack>
+        ) : (
+          <Stack gap="sm">
+            <Alert color="orange" icon={<IconClockX size={18} />} title="Час дії QR-коду минув">
+              З міркувань безпеки QR-код діє {formatSeconds(setup.expiresInSeconds)}. Якщо ви вже додали обліковий запис у
+              застосунок, видаліть його там і відскануйте новий код.
+            </Alert>
+            <Group gap="sm">
+              <Button leftSection={<IconRefresh size={18} />} onClick={startTotp} loading={busy}>
+                Отримати новий QR-код
+              </Button>
+              {cancel}
+            </Group>
+          </Stack>
+        )
       ) : step === 'email-setup' ? (
         <Stack gap="sm">
           <Text fz="sm">

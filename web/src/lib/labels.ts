@@ -98,6 +98,7 @@ const ERROR_TRANSLATIONS: Record<string, string> = {
   'Two-factor authentication is already enabled': 'Двофакторну автентифікацію вже увімкнено',
   'Two-factor authentication is not enabled': 'Двофакторну автентифікацію не увімкнено',
   'Start the setup first': 'Спочатку розпочніть налаштування',
+  'QR code has expired, start the setup again': 'Час дії QR-коду минув. Отримайте новий QR-код',
   'File is too large (max 10 MB)': 'Файл завеликий (максимум 10 МБ)',
   'Only JPEG and PNG photos are accepted': 'Приймаються лише фото у форматі JPEG або PNG',
   'File is not a valid image': 'Файл не є зображенням',

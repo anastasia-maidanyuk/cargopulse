@@ -38,8 +38,12 @@ interface UserRow {
   is_active: boolean;
   totp_secret: string | null;
   totp_enabled: boolean;
+  totp_setup_expires_at: Date | null;
   email_2fa_enabled: boolean;
 }
+
+/** How long the QR code of the authenticator setup stays valid */
+const TOTP_SETUP_TTL_SECONDS = 120;
 
 const methodOf = (row: UserRow): TwoFactorMethod | null => (row.totp_enabled ? 'totp' : row.email_2fa_enabled ? 'email' : null);
 
@@ -167,16 +171,25 @@ export async function setupTwoFactor(userId: string) {
   const user = await loadUser(userId);
   if (methodOf(user)) throw badRequest('Two-factor authentication is already enabled');
   const secret = createTotpSecret();
-  await query('UPDATE users SET totp_secret = $2, updated_at = now() WHERE id = $1', [userId, encrypt(secret)]);
-  return { secret, ...(await totpQr(secret, user.email)) };
+  const [{ expiresAt }] = await query<{ expiresAt: Date }>(
+    `UPDATE users SET totp_secret = $2, totp_setup_expires_at = now() + make_interval(secs => $3), updated_at = now()
+     WHERE id = $1 RETURNING totp_setup_expires_at AS "expiresAt"`,
+    [userId, encrypt(secret), TOTP_SETUP_TTL_SECONDS]
+  );
+  return { secret, ...(await totpQr(secret, user.email)), expiresAt, expiresInSeconds: TOTP_SETUP_TTL_SECONDS };
 }
 
 export async function enableTwoFactor(userId: string, code: string) {
   const user = await loadUser(userId);
   if (methodOf(user)) throw badRequest('Two-factor authentication is already enabled');
   if (!user.totp_secret) throw badRequest('Start the setup first');
+  if (!user.totp_setup_expires_at || user.totp_setup_expires_at.getTime() < Date.now()) {
+    // The shown QR code is no longer valid: its secret is dropped so it can't be enabled later
+    await query('UPDATE users SET totp_secret = NULL, totp_setup_expires_at = NULL WHERE id = $1', [userId]);
+    throw badRequest('QR code has expired, start the setup again');
+  }
   if (!(await verifyTotp(decrypt(user.totp_secret), code))) throw badRequest('Incorrect code');
-  await query('UPDATE users SET totp_enabled = true, updated_at = now() WHERE id = $1', [userId]);
+  await query('UPDATE users SET totp_enabled = true, totp_setup_expires_at = NULL, updated_at = now() WHERE id = $1', [userId]);
   return getMe(userId);
 }
 
