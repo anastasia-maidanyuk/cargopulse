@@ -11,7 +11,9 @@
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/seed.ts",
     "test:e2e": "node scripts/e2e.mjs",
-    "research:routes": "tsx scripts/route-research.ts"
+    "research:routes": "tsx scripts/route-research.ts",
+    "db:demo": "tsx scripts/demo-data.ts",
+    "research:load": "tsx scripts/load-test.ts"
   },
   "keywords": [],
   "author": "",

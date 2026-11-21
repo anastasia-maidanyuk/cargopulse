@@ -7,3 +7,4 @@ storage
 .env.docker
 storage-e2e
 research
+storage-load

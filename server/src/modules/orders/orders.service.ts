@@ -54,7 +54,12 @@ export async function listOrders(actor: Actor, q: z.infer<typeof orderListSchema
   if (q.dateTo) where.and(`o.planned_date <= ${where.param(q.dateTo)}`);
   if (q.search) {
     const s = where.param(`%${q.search}%`);
-    where.and(`(o.number ILIKE ${s} OR c.name ILIKE ${s} OR p.city ILIKE ${s} OR p.address ILIKE ${s})`);
+    // Client and address are matched in the small directories first, so ILIKE doesn't run for every order
+    where.and(
+      `(o.number ILIKE ${s}
+        OR o.client_id IN (SELECT id FROM clients WHERE name ILIKE ${s})
+        OR o.point_id IN (SELECT id FROM delivery_points WHERE city ILIKE ${s} OR address ILIKE ${s}))`
+    );
   }
   return pagedQuery({ select: SELECT, from: FROM, where, orderBy: 'o.planned_date DESC, o.id DESC', page: q.page, pageSize: q.pageSize });
 }
