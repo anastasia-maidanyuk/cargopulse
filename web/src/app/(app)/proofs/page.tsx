@@ -57,7 +57,7 @@ function ProofPhoto({ id, onOpen }: { id: string; onOpen: (url: string) => void 
   if (url === null) return <Skeleton h={220} />;
   if (!url)
     return (
-      <Center h={220} bg="gray.1">
+      <Center h={220} bg="var(--cp-muted)">
         <Text fz="sm" c="dimmed">
           Фото недоступне
         </Text>
@@ -69,7 +69,7 @@ function ProofPhoto({ id, onOpen }: { id: string; onOpen: (url: string) => void 
       alt="Фото підписаної ТТН"
       h={220}
       fit="contain"
-      bg="gray.1"
+      bg="var(--cp-muted)"
       radius="sm"
       style={{ cursor: 'zoom-in' }}
       onClick={() => onOpen(url)}

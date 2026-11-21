@@ -1,12 +1,11 @@
 'use client';
 
 import { Badge, Button, FileButton, Tooltip } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
 import { IconCamera } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { PROOF_STATUS } from '@/lib/labels';
-import { notifyError } from '@/lib/notify';
+import { notifyError, toast } from '@/lib/notify';
 import type { Proof } from '@/lib/types';
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -36,20 +35,11 @@ export function ProofUpload({ orderId, label = 'Фото ТТН', onDone }: { or
       queryClient.invalidateQueries({ queryKey: ['trips'] });
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       if (proof.status === 'pending') {
-        notifications.show({
-          color: 'indigo',
-          title: 'Фото завантажено',
-          message: 'Триває автоматична перевірка накладної. Результат надійде сповіщенням',
-        });
+        toast('info', 'Триває автоматична перевірка накладної. Результат надійде сповіщенням', 'Фото завантажено');
       } else if (proof.status === 'approved') {
-        notifications.show({ color: 'green', title: 'Фото підтверджено', message: 'Накладну перевірено автоматично, доставку зараховано' });
+        toast('success', 'Накладну перевірено автоматично, доставку зараховано', 'Фото підтверджено');
       } else {
-        notifications.show({
-          color: 'orange',
-          title: 'Фото передано менеджеру',
-          message: proof.aiResult?.issues?.join('; ') || 'Автоматична перевірка не підтвердила документ',
-          autoClose: 8000,
-        });
+        toast('warning', proof.aiResult?.issues?.join('; ') || 'Автоматична перевірка не підтвердила документ', 'Фото передано менеджеру');
       }
       onDone?.();
     },
@@ -59,11 +49,11 @@ export function ProofUpload({ orderId, label = 'Фото ТТН', onDone }: { or
   const pick = (file: File | null) => {
     if (!file) return;
     if (!['image/jpeg', 'image/png'].includes(file.type)) {
-      notifications.show({ color: 'red', title: 'Помилка', message: 'Приймаються лише фото у форматі JPEG або PNG' });
+      toast('error', 'Приймаються лише фото у форматі JPEG або PNG');
       return;
     }
     if (file.size > MAX_BYTES) {
-      notifications.show({ color: 'red', title: 'Помилка', message: 'Файл завеликий (максимум 10 МБ)' });
+      toast('error', 'Файл завеликий (максимум 10 МБ)');
       return;
     }
     upload.mutate(file);

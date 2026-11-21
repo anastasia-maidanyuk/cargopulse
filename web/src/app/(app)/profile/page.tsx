@@ -103,24 +103,34 @@ function TwoFactorCard() {
     </Button>
   );
 
+  // The code is sent only by the button (or Enter), so the user can check it before confirming
   const codeInput = (
-    <Group gap="sm" align="center">
-      <PinInput
-        key={attempt}
-        autoFocus
-        aria-label="Шестизначний код"
-        length={6}
-        type="number"
-        oneTimeCode
-        value={code}
-        onChange={setCode}
-        onComplete={confirm}
-        disabled={busy}
-      />
-      <Button onClick={() => confirm()} loading={busy} disabled={code.length !== 6}>
-        Підтвердити
-      </Button>
-    </Group>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (code.length === 6) confirm();
+      }}
+    >
+      <Stack gap="sm">
+        <PinInput
+          key={attempt}
+          autoFocus
+          aria-label="Шестизначний код"
+          length={6}
+          type="number"
+          oneTimeCode
+          value={code}
+          onChange={setCode}
+          disabled={busy}
+        />
+        <Group gap="sm">
+          <Button type="submit" loading={busy} disabled={code.length !== 6}>
+            Підтвердити
+          </Button>
+          {cancel}
+        </Group>
+      </Stack>
+    </form>
   );
 
   const methodLabel = user.twoFactorMethod === 'email' ? 'код на пошту' : 'застосунок-автентифікатор';
@@ -161,7 +171,6 @@ function TwoFactorCard() {
             <Stack gap="sm">
               <Text fz="sm">Введіть поточний код із застосунку, щоб вимкнути захист:</Text>
               {codeInput}
-              {cancel}
             </Stack>
           )
         ) : (
@@ -190,7 +199,6 @@ function TwoFactorCard() {
             </Text>
             <Text fz="sm">2. Введіть шестизначний код, який показує застосунок:</Text>
             {codeInput}
-            {cancel}
           </Stack>
         ) : (
           <Stack gap="sm">
@@ -212,7 +220,6 @@ function TwoFactorCard() {
             Ми надіслали код на <b>{sentTo}</b>. Введіть його, щоб підтвердити, що листи доходять:
           </Text>
           {codeInput}
-          {cancel}
         </Stack>
       ) : (
         <Group gap="sm">

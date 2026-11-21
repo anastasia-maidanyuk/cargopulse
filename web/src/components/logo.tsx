@@ -24,7 +24,7 @@ export function Logo({ size = 36, withTagline = false }: { size?: number; withTa
     <Group gap={size * 0.3} wrap="nowrap">
       <LogoMark size={size} />
       <div>
-        <Text fw={800} fz={size * 0.58} lh={1} c={BRAND.ink} style={{ letterSpacing: '-0.02em' }}>
+        <Text fw={800} fz={size * 0.58} lh={1} c="var(--cp-ink)" style={{ letterSpacing: '-0.02em' }}>
           Cargo
           <Text span inherit c={BRAND.primary}>
             Pulse

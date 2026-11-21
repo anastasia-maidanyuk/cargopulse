@@ -204,7 +204,7 @@ function RouteForm({ route, onDone }: { route: RouteDetails | null; onDone: () =
           </Text>
           <Stack gap={6}>
             {points.map((p, i) => (
-              <Paper key={p.id} px="sm" py={8} bg="indigo.0">
+              <Paper key={p.id} px="sm" py={8} bg="var(--cp-soft)">
                 <Group justify="space-between" wrap="nowrap">
                   <Group gap="sm" wrap="nowrap">
                     <Badge circle size="lg" variant="filled">
@@ -218,7 +218,7 @@ function RouteForm({ route, onDone }: { route: RouteDetails | null; onDone: () =
                         {p.clientName} · {p.city}, {p.address}
                       </Text>
                       {savedOrder && p.legDistanceKm != null && (
-                        <Text fz="xs" c="indigo.7">
+                        <Text fz="xs" c="var(--cp-accent-text)">
                           {i === 0 ? 'від складу' : 'від попередньої точки'}: {formatNumber(p.legDistanceKm)} км · {formatDuration(p.legDurationMin)}
                         </Text>
                       )}

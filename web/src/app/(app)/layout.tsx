@@ -1,12 +1,13 @@
 'use client';
 
-import { AppShell, Avatar, Burger, Center, Group, Loader, Menu, NavLink, Text, UnstyledButton } from '@mantine/core';
+import { ActionIcon, AppShell, Avatar, Center, Group, Loader, Menu, NavLink, Text, UnstyledButton } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import {
   IconBuildingStore,
   IconChartBar,
   IconChevronDown,
   IconLogout,
+  IconMenu2,
   IconMapPin,
   IconPackage,
   IconPhotoCheck,
@@ -14,6 +15,7 @@ import {
   IconSteeringWheel,
   IconTruck,
   IconTruckDelivery,
+  IconX,
   IconUserCircle,
   type Icon,
 } from '@tabler/icons-react';
@@ -21,10 +23,10 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
 import { useAuth } from '@/components/auth-provider';
+import { ColorSchemeToggle } from '@/components/color-scheme-toggle';
 import { Logo } from '@/components/logo';
 import { NotificationsBell } from '@/components/notifications-bell';
 import { ROLE_LABELS } from '@/lib/labels';
-import { BRAND } from '@/theme';
 import type { UserRole } from '@/lib/types';
 
 interface NavItem {
@@ -77,12 +79,23 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       <AppShell.Header px="md">
         <Group h="100%" justify="space-between" wrap="nowrap">
           <Group gap="sm" wrap="nowrap">
-            <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label="Меню" />
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size="lg"
+              hiddenFrom="sm"
+              onClick={toggle}
+              aria-label={opened ? 'Закрити меню' : 'Відкрити меню'}
+              aria-expanded={opened}
+            >
+              {opened ? <IconX size={22} stroke={1.8} /> : <IconMenu2 size={22} stroke={1.8} />}
+            </ActionIcon>
             <Link href="/" style={{ textDecoration: 'none' }}>
               <Logo size={34} />
             </Link>
           </Group>
           <Group gap="xs" wrap="nowrap">
+          <ColorSchemeToggle />
           <NotificationsBell />
           <Menu position="bottom-end" width={220}>
             <Menu.Target>
@@ -134,7 +147,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         ))}
       </AppShell.Navbar>
 
-      <AppShell.Main bg={BRAND.background}>{children}</AppShell.Main>
+      <AppShell.Main bg="var(--cp-app-bg)">{children}</AppShell.Main>
     </AppShell>
   );
 }

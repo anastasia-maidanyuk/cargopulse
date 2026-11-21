@@ -1,13 +1,13 @@
 'use client';
 
 import { ActionIcon, Box, Button, Group, Indicator, Menu, ScrollArea, Stack, Text, UnstyledButton } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
 import { IconBell, IconChecks } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { api } from '@/lib/api';
 import { formatDateTime } from '@/lib/labels';
+import { toast } from '@/lib/notify';
 import type { AppNotification, NotificationList } from '@/lib/types';
 
 const KEY = ['notifications'];
@@ -37,7 +37,7 @@ export function NotificationsBell() {
         old ? { items: [item, ...old.items.filter((n) => n.id !== item.id)].slice(0, 30), unread: old.unread + 1 } : old
       );
       for (const key of INVALIDATES[item.type] ?? []) queryClient.invalidateQueries({ queryKey: key });
-      notifications.show({ color: 'indigo', title: item.title, message: item.body ?? undefined, autoClose: 6000 });
+      toast('event', item.body ?? undefined, item.title);
     });
     // After a reconnect some events may have been missed, so the list is reloaded
     source.addEventListener('open', () => queryClient.invalidateQueries({ queryKey: KEY }));
@@ -92,8 +92,8 @@ export function NotificationsBell() {
                   onClick={() => open(n)}
                   px="md"
                   py="sm"
-                  style={{ borderTop: '1px solid var(--mantine-color-gray-2)' }}
-                  bg={n.readAt ? undefined : 'indigo.0'}
+                  style={{ borderTop: '1px solid var(--cp-divider)' }}
+                  bg={n.readAt ? undefined : 'var(--cp-soft)'}
                 >
                   <Group gap="xs" wrap="nowrap" align="flex-start">
                     <Box w={8} h={8} mt={6} style={{ borderRadius: 4, flexShrink: 0 }} bg={n.readAt ? 'transparent' : 'coral.6'} />

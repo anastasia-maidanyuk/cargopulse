@@ -285,7 +285,7 @@ function StopRow({
               {subtitle}
             </Text>
             {hint && (
-              <Text fz="xs" c="indigo.7" mt={2}>
+              <Text fz="xs" c="var(--cp-accent-text)" mt={2}>
                 {hint}
               </Text>
             )}

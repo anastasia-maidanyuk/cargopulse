@@ -223,7 +223,7 @@ export default function ReportsPage() {
             {c.value === undefined ? (
               <Skeleton h={28} mt={8} w="60%" />
             ) : (
-              <Text fz={26} fw={700} mt={4} c="indigo.9">
+              <Text fz={26} fw={700} mt={4} c="var(--cp-strong-text)">
                 {c.value}
               </Text>
             )}

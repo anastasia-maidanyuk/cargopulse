@@ -44,7 +44,7 @@ export function DataTable<T extends { id: string }>({
     <Paper p={0}>
       <ScrollArea type="auto">
         <Table highlightOnHover={!!onRowClick} verticalSpacing="sm" horizontalSpacing="md" miw={720}>
-          <Table.Thead bg="indigo.0">
+          <Table.Thead bg="var(--cp-soft)">
             <Table.Tr>
               {columns.map((col) => (
                 <Table.Th key={col.key} ta={col.align} w={col.width} fz="xs" tt="uppercase" c="dimmed">
@@ -87,7 +87,7 @@ export function DataTable<T extends { id: string }>({
         </Center>
       )}
       {onPageChange && total > 0 && (
-        <Group justify="space-between" px="md" py="sm" style={{ borderTop: '1px solid var(--mantine-color-gray-2)' }}>
+        <Group justify="space-between" px="md" py="sm" style={{ borderTop: '1px solid var(--cp-divider)' }}>
           <Text fz="sm" c="dimmed">
             {from}–{to} з {total}
           </Text>

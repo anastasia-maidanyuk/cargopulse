@@ -64,7 +64,7 @@ export function RouteOptimizer({
                 {data.results.map((r) => {
                   const isBest = r.method === data.best.method;
                   return (
-                    <Table.Tr key={r.method} bg={isBest && data.best.savingKm > 0 ? 'green.0' : undefined}>
+                    <Table.Tr key={r.method} bg={isBest && data.best.savingKm > 0 ? 'var(--cp-success-soft)' : undefined}>
                       <Table.Td>
                         <Text fz="sm" fw={isBest ? 600 : 400}>
                           {OPTIMIZATION_METHOD_LABELS[r.method]}
@@ -100,7 +100,7 @@ export function RouteOptimizer({
               </Group>
             </Alert>
           ) : (
-            <Text fz="sm" c="green.8" mt="sm">
+            <Text fz="sm" c="var(--cp-success-text)" mt="sm">
               {data.results.some((r) => r.method === 'exact')
                 ? 'Поточний порядок уже найкоротший.'
                 : 'Евристики не знайшли коротшого порядку.'}

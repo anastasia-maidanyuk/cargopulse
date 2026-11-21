@@ -6,6 +6,7 @@ import { IconAlertCircle, IconShieldLock } from '@tabler/icons-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/components/auth-provider';
+import { ColorSchemeToggle } from '@/components/color-scheme-toggle';
 import { Logo } from '@/components/logo';
 import { api, ApiError } from '@/lib/api';
 import { translateError } from '@/lib/labels';
@@ -115,7 +116,10 @@ export default function LoginPage() {
   };
 
   return (
-    <Center mih="100vh" p="md" bg="indigo.0">
+    <Center mih="100vh" p="md" bg="var(--cp-soft)" pos="relative">
+      <Box pos="absolute" top={16} right={16}>
+        <ColorSchemeToggle />
+      </Box>
       <Box w="100%" maw={420}>
         <Center mb="xl">
           <Logo size={48} withTagline />
@@ -160,7 +164,6 @@ export default function LoginPage() {
                     autoFocus
                     value={code}
                     onChange={setCode}
-                    onComplete={verify}
                     disabled={submitting}
                     aria-label="Код підтвердження"
                   />

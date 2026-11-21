@@ -1,4 +1,4 @@
-import { createTheme, type MantineColorsTuple } from '@mantine/core';
+import { createTheme, type CSSVariablesResolver, type MantineColorsTuple, Notification } from '@mantine/core';
 
 // Indigo & Coral palette
 export const BRAND = {
@@ -36,10 +36,24 @@ const coral: MantineColorsTuple = [
   '#881337',
 ];
 
+// Dark scheme in deep navy instead of neutral grey, so it stays close to the indigo brand
+const dark: MantineColorsTuple = [
+  '#d6d8e6',
+  '#b4b7cc',
+  '#9195b0',
+  '#6c7090',
+  '#4b4f6e',
+  '#363a57',
+  '#272a44',
+  '#1c1e34',
+  '#141628',
+  '#0d0e1c',
+];
+
 export const theme = createTheme({
   primaryColor: 'indigo',
   primaryShade: { light: 6, dark: 5 },
-  colors: { indigo, coral },
+  colors: { indigo, coral, dark },
   black: BRAND.ink,
   fontFamily: 'var(--font-inter), system-ui, sans-serif',
   headings: { fontFamily: 'var(--font-inter), system-ui, sans-serif', fontWeight: '700' },
@@ -53,6 +67,62 @@ export const theme = createTheme({
         label: { overflow: 'visible' },
       },
     },
-    Title: { styles: { root: { color: BRAND.ink } } },
+    Title: { styles: { root: { color: 'var(--cp-ink)' } } },
+    // Toasts: card with a coloured stripe on the left and the icon in a tinted circle
+    Notification: Notification.extend({
+      defaultProps: { radius: 'lg', withBorder: true },
+      styles: (_theme, props) => {
+        const color = props.color ?? 'indigo';
+        return {
+          root: {
+            padding: '12px 14px 12px 16px',
+            backgroundColor: 'var(--cp-surface)',
+            boxShadow: `inset 4px 0 0 var(--mantine-color-${color}-filled), var(--cp-toast-shadow)`,
+          },
+          icon: {
+            width: 36,
+            height: 36,
+            backgroundColor: `var(--mantine-color-${color}-light)`,
+            color: `var(--mantine-color-${color}-light-color)`,
+          },
+          title: { fontWeight: 600, fontSize: 14, marginBottom: 2, color: 'var(--cp-ink)' },
+          description: { fontSize: 13, lineHeight: 1.45, color: 'var(--mantine-color-dimmed)' },
+        };
+      },
+    }),
+  },
+});
+
+/** Colours that differ between the light and the dark scheme; components use them as var(--cp-*). */
+export const cssVariablesResolver: CSSVariablesResolver = () => ({
+  variables: {},
+  light: {
+    '--cp-ink': BRAND.ink,
+    '--cp-app-bg': BRAND.background,
+    '--cp-surface': '#ffffff',
+    '--cp-soft': 'var(--mantine-color-indigo-0)',
+    '--cp-muted': 'var(--mantine-color-gray-1)',
+    '--cp-success-soft': 'var(--mantine-color-green-0)',
+    '--cp-success-text': 'var(--mantine-color-green-8)',
+    '--cp-accent-text': 'var(--mantine-color-indigo-7)',
+    '--cp-strong-text': 'var(--mantine-color-indigo-9)',
+    '--cp-divider': 'var(--mantine-color-gray-2)',
+    '--cp-toast-shadow': '0 10px 30px rgba(30, 27, 75, 0.14)',
+  },
+  dark: {
+    '--cp-ink': 'var(--mantine-color-dark-0)',
+    '--cp-app-bg': 'var(--mantine-color-dark-8)',
+    '--cp-surface': 'var(--mantine-color-dark-7)',
+    '--cp-soft': 'rgba(99, 102, 241, 0.14)',
+    '--cp-muted': 'var(--mantine-color-dark-6)',
+    '--cp-success-soft': 'rgba(64, 192, 87, 0.12)',
+    '--cp-success-text': 'var(--mantine-color-green-4)',
+    '--cp-accent-text': 'var(--mantine-color-indigo-3)',
+    '--cp-strong-text': 'var(--mantine-color-indigo-2)',
+    '--cp-divider': 'var(--mantine-color-dark-5)',
+    '--cp-toast-shadow': '0 10px 30px rgba(0, 0, 0, 0.45)',
+    // Grey badges ("New", "Off") would be almost black on the navy background
+    '--mantine-color-gray-light': 'rgba(145, 149, 176, 0.18)',
+    '--mantine-color-gray-light-color': 'var(--mantine-color-dark-1)',
   },
 });
