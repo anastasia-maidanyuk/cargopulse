@@ -2,7 +2,7 @@
 
 import { Alert, Badge, Button, Card, Code, Group, Image, PasswordInput, PinInput, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { IconShieldCheck, IconShieldOff } from '@tabler/icons-react';
+import { IconDeviceMobile, IconMail, IconShieldOff } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { PageHeader } from '@/components/page-header';
@@ -17,12 +17,18 @@ interface TwoFactorSetup {
   qr: string;
 }
 
+/** What the card is doing now: idle, setting up one of the methods, or turning protection off */
+type Step = 'idle' | 'totp-setup' | 'email-setup' | 'disable';
+
 function TwoFactorCard() {
   const { user, setUser } = useAuth();
+  const [step, setStep] = useState<Step>('idle');
   const [setup, setSetup] = useState<TwoFactorSetup | null>(null);
-  const [disabling, setDisabling] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  // Changing the key remounts the code input, which clears it and puts the cursor back after an error
   const [attempt, setAttempt] = useState(0);
 
   if (!user) return null;
@@ -40,27 +46,70 @@ function TwoFactorCard() {
     }
   };
 
-  const start = () => run(async () => setSetup(await api<TwoFactorSetup>('/auth/2fa/setup', { method: 'POST' })));
+  const finish = (updated: User) => {
+    setUser(updated);
+    setStep('idle');
+    setSetup(null);
+    setSentTo(null);
+    setCode('');
+    setPassword('');
+    notifySuccess(updated.twoFactorEnabled ? 'Двофакторну автентифікацію увімкнено' : 'Двофакторну автентифікацію вимкнено');
+  };
+
+  const startTotp = () =>
+    run(async () => {
+      setSetup(await api<TwoFactorSetup>('/auth/2fa/setup', { method: 'POST' }));
+      setStep('totp-setup');
+    });
+
+  const startEmail = () =>
+    run(async () => {
+      const sent = await api<{ email: string }>('/auth/2fa/email/setup', { method: 'POST' });
+      setSentTo(sent.email);
+      setStep('email-setup');
+    });
 
   const confirm = (value = code) =>
     run(async () => {
-      const path = user.twoFactorEnabled ? '/auth/2fa/disable' : '/auth/2fa/enable';
+      const path =
+        step === 'email-setup' ? '/auth/2fa/email/enable' : step === 'disable' ? '/auth/2fa/disable' : '/auth/2fa/enable';
       const { user: updated } = await api<{ user: User }>(path, { method: 'POST', body: { code: value } });
-      setUser(updated);
-      setSetup(null);
-      setDisabling(false);
-      setCode('');
-      notifySuccess(updated.twoFactorEnabled ? 'Двофакторну автентифікацію увімкнено' : 'Двофакторну автентифікацію вимкнено');
+      finish(updated);
     });
+
+  const disableEmail = () =>
+    run(async () => {
+      const { user: updated } = await api<{ user: User }>('/auth/2fa/email/disable', { method: 'POST', body: { password } });
+      finish(updated);
+    });
+
+  const cancel = (
+    <Button variant="subtle" color="gray" onClick={() => setStep('idle')} w="fit-content">
+      Скасувати
+    </Button>
+  );
 
   const codeInput = (
     <Group gap="sm" align="center">
-      <PinInput key={attempt} autoFocus aria-label="Код із застосунку-автентифікатора" length={6} type="number" oneTimeCode value={code} onChange={setCode} onComplete={confirm} disabled={busy} />
+      <PinInput
+        key={attempt}
+        autoFocus
+        aria-label="Шестизначний код"
+        length={6}
+        type="number"
+        oneTimeCode
+        value={code}
+        onChange={setCode}
+        onComplete={confirm}
+        disabled={busy}
+      />
       <Button onClick={() => confirm()} loading={busy} disabled={code.length !== 6}>
         Підтвердити
       </Button>
     </Group>
   );
+
+  const methodLabel = user.twoFactorMethod === 'email' ? 'код на пошту' : 'застосунок-автентифікатор';
 
   return (
     <Card withBorder padding="lg">
@@ -68,28 +117,45 @@ function TwoFactorCard() {
         <Title order={3} fz="h4">
           Двофакторна автентифікація
         </Title>
-        {user.twoFactorEnabled ? <Badge color="green">Увімкнено</Badge> : <Badge color="gray">Вимкнено</Badge>}
+        {user.twoFactorEnabled ? <Badge color="green">Увімкнено: {methodLabel}</Badge> : <Badge color="gray">Вимкнено</Badge>}
       </Group>
       <Text fz="sm" c="dimmed" mb="md">
-        Після введення пароля система додатково запитуватиме одноразовий код із застосунку Google Authenticator, Microsoft
-        Authenticator або аналогічного.
+        Після введення пароля система додатково запитує одноразовий код: із застосунку Google Authenticator, Microsoft
+        Authenticator або аналогічного, чи з листа на вашу пошту {user.email}.
       </Text>
 
       {user.twoFactorEnabled ? (
-        disabling ? (
-          <Stack gap="sm">
-            <Text fz="sm">Введіть поточний код із застосунку, щоб вимкнути захист:</Text>
-            {codeInput}
-            <Button variant="subtle" color="gray" onClick={() => setDisabling(false)} w="fit-content">
-              Скасувати
-            </Button>
-          </Stack>
+        step === 'disable' ? (
+          user.twoFactorMethod === 'email' ? (
+            <Stack gap="sm">
+              <PasswordInput
+                label="Поточний пароль"
+                description="Для вимкнення кодів на пошту підтвердьте пароль"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.currentTarget.value)}
+                maw={320}
+              />
+              <Group gap="sm">
+                <Button color="red" onClick={disableEmail} loading={busy} disabled={!password}>
+                  Вимкнути
+                </Button>
+                {cancel}
+              </Group>
+            </Stack>
+          ) : (
+            <Stack gap="sm">
+              <Text fz="sm">Введіть поточний код із застосунку, щоб вимкнути захист:</Text>
+              {codeInput}
+              {cancel}
+            </Stack>
+          )
         ) : (
-          <Button variant="light" color="red" leftSection={<IconShieldOff size={18} />} onClick={() => setDisabling(true)} w="fit-content">
+          <Button variant="light" color="red" leftSection={<IconShieldOff size={18} />} onClick={() => setStep('disable')} w="fit-content">
             Вимкнути
           </Button>
         )
-      ) : setup ? (
+      ) : step === 'totp-setup' && setup ? (
         <Stack gap="md">
           <Text fz="sm">1. Відскануйте QR-код у застосунку-автентифікаторі.</Text>
           <Image src={setup.qr} alt="QR-код для застосунку-автентифікатора" w={200} h={200} radius="md" />
@@ -98,11 +164,25 @@ function TwoFactorCard() {
           </Text>
           <Text fz="sm">2. Введіть шестизначний код, який показує застосунок:</Text>
           {codeInput}
+          {cancel}
+        </Stack>
+      ) : step === 'email-setup' ? (
+        <Stack gap="sm">
+          <Text fz="sm">
+            Ми надіслали код на <b>{sentTo}</b>. Введіть його, щоб підтвердити, що листи доходять:
+          </Text>
+          {codeInput}
+          {cancel}
         </Stack>
       ) : (
-        <Button leftSection={<IconShieldCheck size={18} />} onClick={start} loading={busy} w="fit-content">
-          Увімкнути
-        </Button>
+        <Group gap="sm">
+          <Button leftSection={<IconDeviceMobile size={18} />} onClick={startTotp} loading={busy} variant="light">
+            Застосунок-автентифікатор
+          </Button>
+          <Button leftSection={<IconMail size={18} />} onClick={startEmail} loading={busy} variant="light">
+            Код на пошту
+          </Button>
+        </Group>
       )}
     </Card>
   );

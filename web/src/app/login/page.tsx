@@ -11,7 +11,11 @@ import { api, ApiError } from '@/lib/api';
 import { translateError } from '@/lib/labels';
 import type { User } from '@/lib/types';
 
-type LoginResponse = { user: User; mfaRequired?: false } | { mfaRequired: true; mfaToken: string };
+type LoginResponse =
+  | { user: User; mfaRequired?: false }
+  | { mfaRequired: true; mfaToken: string; method: 'totp' | 'email'; email?: string };
+
+const RESEND_SECONDS = 60;
 
 export default function LoginPage() {
   const router = useRouter();
@@ -23,6 +27,17 @@ export default function LoginPage() {
   const [code, setCode] = useState('');
   // Changing the key remounts the code input, which clears it and puts the cursor back after an error
   const [attempt, setAttempt] = useState(0);
+  // Second factor by e-mail: masked address and the countdown before a new code can be requested
+  const [method, setMethod] = useState<'totp' | 'email'>('totp');
+  const [maskedEmail, setMaskedEmail] = useState<string | null>(null);
+  const [resendIn, setResendIn] = useState(0);
+  const [resending, setResending] = useState(false);
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
 
   const form = useForm({
     initialValues: { email: '', password: '' },
@@ -46,6 +61,9 @@ export default function LoginPage() {
       const result = await api<LoginResponse>('/auth/login', { method: 'POST', body: values });
       if (result.mfaRequired) {
         setMfaToken(result.mfaToken);
+        setMethod(result.method);
+        setMaskedEmail(result.email ?? null);
+        setResendIn(result.method === 'email' ? RESEND_SECONDS : 0);
         setCode('');
       } else {
         setUser(result.user);
@@ -56,6 +74,27 @@ export default function LoginPage() {
       setSubmitting(false);
     }
   });
+
+  const resend = async () => {
+    if (!mfaToken) return;
+    setError(null);
+    setResending(true);
+    try {
+      const sent = await api<{ email: string; resendAfterSeconds: number }>('/auth/2fa/email/resend', {
+        method: 'POST',
+        body: { mfaToken },
+      });
+      setMaskedEmail(sent.email);
+      setResendIn(sent.resendAfterSeconds);
+      setCode('');
+      setAttempt((a) => a + 1);
+    } catch (e) {
+      showError(e);
+      if (e instanceof ApiError && e.message.startsWith('Login session expired')) setMfaToken(null);
+    } finally {
+      setResending(false);
+    }
+  };
 
   const verify = async (value = code) => {
     if (!mfaToken || value.length !== 6) return;
@@ -98,7 +137,13 @@ export default function LoginPage() {
                     Підтвердження входу
                   </Title>
                   <Text c="dimmed" fz="sm" ta="center">
-                    Введіть шестизначний код із застосунку-автентифікатора
+                    {method === 'email' ? (
+                      <>
+                        Ми надіслали шестизначний код на <b>{maskedEmail}</b>. Код діє 10 хвилин
+                      </>
+                    ) : (
+                      'Введіть шестизначний код із застосунку-автентифікатора'
+                    )}
                   </Text>
                 </div>
                 {error && (
@@ -123,6 +168,11 @@ export default function LoginPage() {
                 <Button type="submit" loading={submitting} disabled={code.length !== 6} fullWidth>
                   Підтвердити
                 </Button>
+                {method === 'email' && (
+                  <Button variant="subtle" size="compact-sm" onClick={resend} loading={resending} disabled={resendIn > 0}>
+                    {resendIn > 0 ? `Надіслати код ще раз через ${resendIn} с` : 'Надіслати код ще раз'}
+                  </Button>
+                )}
                 <Anchor
                   component="button"
                   type="button"

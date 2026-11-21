@@ -46,7 +46,7 @@ export const userListSchema = pageQuerySchema.extend({
 type Actor = { id: string; role: UserRole };
 
 const SELECT = `u.id, u.email, u.phone, u.first_name AS "firstName", u.last_name AS "lastName",
-  u.role, u.is_active AS "isActive", u.totp_enabled AS "twoFactorEnabled", u.created_at AS "createdAt",
+  u.role, u.is_active AS "isActive", (u.totp_enabled OR u.email_2fa_enabled) AS "twoFactorEnabled", u.created_at AS "createdAt",
   dp.license_number AS "licenseNumber", dp.license_expiry AS "licenseExpiry",
   (SELECT COUNT(*)::int FROM trips t WHERE t.driver_id = u.id AND t.status = 'in_progress') > 0 AS "onTrip"`;
 const FROM = 'users u LEFT JOIN driver_profiles dp ON dp.user_id = u.id';
@@ -133,7 +133,7 @@ export async function updateUser(actor: Actor, id: number, data: z.infer<typeof 
       );
     }
     if (twoFactorEnabled === false) {
-      await query('UPDATE users SET totp_enabled = false, totp_secret = NULL, updated_at = now() WHERE id = $1', [id], db);
+      await query('UPDATE users SET totp_enabled = false, totp_secret = NULL, email_2fa_enabled = false, updated_at = now() WHERE id = $1', [id], db);
     }
     // Deactivation or password change ends all sessions of the user
     if (data.isActive === false || password) await query('DELETE FROM sessions WHERE user_id = $1', [id], db);

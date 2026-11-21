@@ -3,7 +3,7 @@
 // Usage: npm run test:e2e
 import 'dotenv/config';
 import { spawn } from 'node:child_process';
-import { rm } from 'node:fs/promises';
+import { readdir, readFile, rm } from 'node:fs/promises';
 import { generateSync } from 'otplib';
 import pg from 'pg';
 import sharp from 'sharp';
@@ -19,6 +19,19 @@ const STORAGE_DIR = 'storage-e2e';
 // AI check and road routing are disabled so the scenario is deterministic and needs no network:
 // every photo goes to manual review, distances are straight lines
 const env = { ...process.env, DATABASE_URL: e2eUrl, PORT: String(PORT), SEED_ADMIN_EMAIL: ADMIN.email, SEED_ADMIN_PASSWORD: ADMIN.password, GEMINI_API_KEY: '', ROUTING_PROVIDER: 'haversine', SERVICE_MINUTES_PER_STOP: '15', STORAGE_DIR };
+
+/** Development mailbox of the API: the code from the newest letter to the address */
+async function lastMailCode(to) {
+  const dir = `${STORAGE_DIR}/mail`;
+  const files = (await readdir(dir)).filter((f) => f.endsWith(`${to}.eml`)).sort();
+  const raw = await readFile(`${dir}/${files[files.length - 1]}`, 'utf8');
+  // Parts are base64 or quoted-printable encoded; the code is the only 6-digit number in the text
+  const decoded = raw
+    .split(/\r?\n\r?\n/)
+    .map((part) => (/^[A-Za-z0-9+/=\r\n]+$/.test(part.trim()) ? Buffer.from(part, 'base64').toString('utf8') : part.replace(/=\r?\n/g, '')))
+    .join('\n');
+  return /\b(\d{6})\b/.exec(decoded)?.[1];
+}
 
 async function adminQuery(sql) {
   const client = new pg.Client({ connectionString: baseUrl });
@@ -160,6 +173,28 @@ async function scenario() {
   await drv2('GET', '/api/auth/me', null, 200);
   const disabled = await drv('POST', '/api/auth/2fa/disable', { code: generateSync({ secret: setup.secret }) }, 200);
   check(disabled.user.twoFactorEnabled === false, '2FA disabled with a correct code');
+
+  // Second factor by e-mail: confirmation code, two-step login, resend limit, disabling with the password
+  const emailSetup = await drv('POST', '/api/auth/2fa/email/setup', null, 200);
+  check(emailSetup.email.startsWith('e*') && emailSetup.email.endsWith('@cargopulse.local'), 'address is masked in the answer');
+  const enableCode = await lastMailCode(driverAuth.email);
+  await drv('POST', '/api/auth/2fa/email/enable', { code: enableCode === '000000' ? '111111' : '000000' }, 400);
+  const emailOn = await drv('POST', '/api/auth/2fa/email/enable', { code: enableCode }, 200);
+  check(emailOn.user.twoFactorMethod === 'email', 'e-mail 2FA enabled with the code from the letter');
+  await drv('POST', '/api/auth/2fa/setup', null, 400);
+  const emailLogin = await (await fetch(`${BASE}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(driverAuth) })).json();
+  check(emailLogin.mfaRequired === true && emailLogin.method === 'email', 'login asks for the e-mail code');
+  const loginCode = await lastMailCode(driverAuth.email);
+  check(loginCode && loginCode !== enableCode, 'a new code is sent at login');
+  const drv3 = client();
+  await drv3('POST', '/api/auth/2fa/email/resend', { mfaToken: emailLogin.mfaToken }, 429);
+  await drv3('POST', '/api/auth/2fa/verify', { mfaToken: emailLogin.mfaToken, code: loginCode === '000000' ? '111111' : '000000' }, 401);
+  const emailVerified = await drv3('POST', '/api/auth/2fa/verify', { mfaToken: emailLogin.mfaToken, code: loginCode }, 200);
+  check(emailVerified.user?.email === driverAuth.email, 'session opened with the e-mail code');
+  await drv3('POST', '/api/auth/2fa/verify', { mfaToken: emailLogin.mfaToken, code: loginCode }, 401);
+  await drv('POST', '/api/auth/2fa/email/disable', { password: 'wrong-password' }, 400);
+  const emailOff = await drv('POST', '/api/auth/2fa/email/disable', { password: driverAuth.password }, 200);
+  check(emailOff.user.twoFactorEnabled === false, 'e-mail 2FA disabled with the password');
 
   // Own password change keeps the current session and ends the others
   const newPassword = 'Driver67890';

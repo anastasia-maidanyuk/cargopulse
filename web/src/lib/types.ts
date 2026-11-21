@@ -7,6 +7,7 @@ export interface User {
   lastName: string;
   role: UserRole;
   twoFactorEnabled: boolean;
+  twoFactorMethod: 'totp' | 'email' | null;
 }
 
 export interface Client {

@@ -175,7 +175,7 @@ async function backupAndReset() {
   await query(`ALTER SEQUENCE order_number_seq RESTART WITH 1000`);
   if (env.STORAGE_DRIVER === 'local') {
     const { rm } = await import('node:fs/promises');
-    for (const dir of ['documents', 'proofs']) await rm(`${env.STORAGE_DIR}/${dir}`, { recursive: true, force: true });
+    for (const dir of ['documents', 'proofs', 'mail']) await rm(`${env.STORAGE_DIR}/${dir}`, { recursive: true, force: true });
   }
 }
 

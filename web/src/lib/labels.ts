@@ -104,9 +104,16 @@ const ERROR_TRANSLATIONS: Record<string, string> = {
   'Photo can be uploaded only during the trip': 'Фото можна завантажити лише під час рейсу',
   'Trip has no orders': 'У рейсі немає замовлень',
   'Only photos waiting for review can be reviewed': 'Це фото вже розглянуто',
+  'Could not send the code, try again later': 'Не вдалося надіслати код. Спробуйте пізніше',
+  'E-mail sending is not configured': 'Надсилання листів не налаштовано на сервері',
+  'Two-factor authentication by e-mail is not enabled': 'Коди на пошту не увімкнено',
 };
 
-export const translateError = (message: string) => ERROR_TRANSLATIONS[message] ?? message;
+export const translateError = (message: string) => {
+  const wait = /^A new code can be requested in (\d+) s$/.exec(message);
+  if (wait) return `Новий код можна запросити через ${wait[1]} с`;
+  return ERROR_TRANSLATIONS[message] ?? message;
+};
 
 export const OPTIMIZATION_METHOD_LABELS: Record<import('./types').OptimizationMethod, string> = {
   current: 'Поточний порядок',

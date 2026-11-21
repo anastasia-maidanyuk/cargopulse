@@ -10,6 +10,13 @@ const envSchema = z
     // Key for AES-256-GCM encryption of TOTP secrets (any string of 32+ characters, hashed to 256 bits)
     TOTP_ENCRYPTION_KEY: z.string().min(32),
     TOTP_ISSUER: z.string().default('CargoPulse'),
+    // Outgoing mail (login codes). Without SMTP_HOST letters are saved to STORAGE_DIR/mail in development
+    SMTP_HOST: z.string().optional(),
+    SMTP_PORT: z.coerce.number().int().default(587),
+    SMTP_SECURE: z.stringbool().default(false),
+    SMTP_USER: z.string().optional(),
+    SMTP_PASS: z.string().optional(),
+    MAIL_FROM: z.string().default('CargoPulse <no-reply@cargopulse.local>'),
     CLIENT_URL: z.url().default('http://localhost:3000'),
     // Depot (warehouse) where every trip starts and ends; defaults to Kyiv centre
     DEPOT_LAT: z.coerce.number().min(-90).max(90).default(50.4501),

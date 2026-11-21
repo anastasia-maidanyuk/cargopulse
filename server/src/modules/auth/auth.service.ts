@@ -1,7 +1,9 @@
 import bcrypt from 'bcrypt';
 import { pool, query } from '../../db/pool.js';
 import { decrypt, encrypt } from '../../lib/crypto.js';
-import { badRequest, notFound, unauthorized } from '../../lib/http-error.js';
+import { checkEmailCode, maskEmail, sendEmailCode } from '../../lib/email-codes.js';
+import { badRequest, HttpError, notFound, unauthorized } from '../../lib/http-error.js';
+import { mailConfigured } from '../../lib/mailer.js';
 import { createTotpSecret, totpQr, verifyTotp } from '../../lib/totp.js';
 import {
   generateRefreshToken,
@@ -21,7 +23,10 @@ export interface PublicUser {
   lastName: string;
   role: UserRole;
   twoFactorEnabled: boolean;
+  twoFactorMethod: TwoFactorMethod | null;
 }
+
+export type TwoFactorMethod = 'totp' | 'email';
 
 interface UserRow {
   id: string;
@@ -33,7 +38,10 @@ interface UserRow {
   is_active: boolean;
   totp_secret: string | null;
   totp_enabled: boolean;
+  email_2fa_enabled: boolean;
 }
+
+const methodOf = (row: UserRow): TwoFactorMethod | null => (row.totp_enabled ? 'totp' : row.email_2fa_enabled ? 'email' : null);
 
 const toPublicUser = (row: UserRow): PublicUser => ({
   id: row.id,
@@ -41,8 +49,20 @@ const toPublicUser = (row: UserRow): PublicUser => ({
   firstName: row.first_name,
   lastName: row.last_name,
   role: row.role,
-  twoFactorEnabled: row.totp_enabled,
+  twoFactorEnabled: methodOf(row) !== null,
+  twoFactorMethod: methodOf(row),
 });
+
+/** Sends the login code; a repeated login within a minute keeps the code that was already sent. */
+async function sendLoginCode(user: UserRow) {
+  try {
+    return await sendEmailCode(user, 'login');
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 429) return { email: maskEmail(user.email) };
+    console.error('Login code was not sent', error);
+    throw new HttpError(503, 'Could not send the code, try again later');
+  }
+}
 
 async function createSession(userId: string) {
   const refreshToken = generateRefreshToken();
@@ -63,8 +83,28 @@ export async function login({ email, password }: LoginInput) {
   if (!user || !valid || !user.is_active) throw unauthorized('Incorrect email or password');
 
   // Second step: no session yet, only a short-lived token to send together with the code
-  if (user.totp_enabled) return { mfaRequired: true as const, mfaToken: signMfaToken(user.id) };
+  const method = methodOf(user);
+  if (method === 'totp') return { mfaRequired: true as const, mfaToken: signMfaToken(user.id), method };
+  if (method === 'email') {
+    const sent = await sendLoginCode(user);
+    return { mfaRequired: true as const, mfaToken: signMfaToken(user.id), method, email: sent.email };
+  }
   return startSession(user);
+}
+
+function userIdFromMfaToken(mfaToken: string) {
+  try {
+    return verifyMfaToken(mfaToken);
+  } catch {
+    throw unauthorized('Login session expired, enter the password again');
+  }
+}
+
+/** A new e-mail code during the second step of the login (at most once a minute). */
+export async function resendLoginCode(mfaToken: string) {
+  const user = await loadUser(userIdFromMfaToken(mfaToken));
+  if (!user.email_2fa_enabled) throw badRequest('Two-factor authentication by e-mail is not enabled');
+  return sendEmailCode(user, 'login');
 }
 
 async function startSession(user: UserRow) {
@@ -83,25 +123,49 @@ async function loadUser(userId: string) {
   return user;
 }
 
-/** Second step of the login: the code from the authenticator app opens the session. */
+/** Second step of the login: the code from the authenticator app or from the e-mail opens the session. */
 export async function verifyMfa(mfaToken: string, code: string) {
-  let userId: string;
-  try {
-    userId = verifyMfaToken(mfaToken);
-  } catch {
-    throw unauthorized('Login session expired, enter the password again');
-  }
-  const user = await loadUser(userId);
-  if (!user.totp_enabled || !user.totp_secret || !(await verifyTotp(decrypt(user.totp_secret), code))) {
-    throw unauthorized('Incorrect code');
-  }
+  const user = await loadUser(userIdFromMfaToken(mfaToken));
+  const valid =
+    user.totp_enabled && user.totp_secret
+      ? await verifyTotp(decrypt(user.totp_secret), code)
+      : user.email_2fa_enabled
+        ? await checkEmailCode(user.id, 'login', code)
+        : false;
+  if (!valid) throw unauthorized('Incorrect code');
   return startSession(user);
+}
+
+/** E-mail as the second factor: a code is sent to confirm that the address receives letters. */
+export async function requestEmailTwoFactor(userId: string) {
+  const user = await loadUser(userId);
+  if (methodOf(user)) throw badRequest('Two-factor authentication is already enabled');
+  if (!mailConfigured) throw badRequest('E-mail sending is not configured');
+  return sendEmailCode(user, 'enable');
+}
+
+export async function enableEmailTwoFactor(userId: string, code: string) {
+  const user = await loadUser(userId);
+  if (methodOf(user)) throw badRequest('Two-factor authentication is already enabled');
+  if (!(await checkEmailCode(user.id, 'enable', code))) throw badRequest('Incorrect code');
+  await query('UPDATE users SET email_2fa_enabled = true, updated_at = now() WHERE id = $1', [userId]);
+  return getMe(userId);
+}
+
+/** Turning e-mail codes off asks for the password, so an open browser alone is not enough. */
+export async function disableEmailTwoFactor(userId: string, password: string) {
+  const user = await loadUser(userId);
+  if (!user.email_2fa_enabled) throw badRequest('Two-factor authentication by e-mail is not enabled');
+  if (!(await bcrypt.compare(password, user.password_hash))) throw badRequest('Current password is incorrect');
+  await query('UPDATE users SET email_2fa_enabled = false, updated_at = now() WHERE id = $1', [userId]);
+  await query(`DELETE FROM email_codes WHERE user_id = $1`, [userId]);
+  return getMe(userId);
 }
 
 /** Generates a new secret; 2FA is turned on only after the user confirms a code from the app. */
 export async function setupTwoFactor(userId: string) {
   const user = await loadUser(userId);
-  if (user.totp_enabled) throw badRequest('Two-factor authentication is already enabled');
+  if (methodOf(user)) throw badRequest('Two-factor authentication is already enabled');
   const secret = createTotpSecret();
   await query('UPDATE users SET totp_secret = $2, updated_at = now() WHERE id = $1', [userId, encrypt(secret)]);
   return { secret, ...(await totpQr(secret, user.email)) };
@@ -109,7 +173,7 @@ export async function setupTwoFactor(userId: string) {
 
 export async function enableTwoFactor(userId: string, code: string) {
   const user = await loadUser(userId);
-  if (user.totp_enabled) throw badRequest('Two-factor authentication is already enabled');
+  if (methodOf(user)) throw badRequest('Two-factor authentication is already enabled');
   if (!user.totp_secret) throw badRequest('Start the setup first');
   if (!(await verifyTotp(decrypt(user.totp_secret), code))) throw badRequest('Incorrect code');
   await query('UPDATE users SET totp_enabled = true, updated_at = now() WHERE id = $1', [userId]);
