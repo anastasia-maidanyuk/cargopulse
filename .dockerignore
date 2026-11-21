@@ -1,0 +1,9 @@
+**/node_modules
+**/.next
+**/dist
+**/storage
+**/storage-e2e
+**/.env
+.env.docker
+.git
+.claude

@@ -1,0 +1,50 @@
+# CargoPulse: PostgreSQL, API server and web app.
+# Usage: copy .env.docker.example to .env.docker, fill in the secrets, then `docker compose up -d --build`.
+# The app is served at http://localhost:3000.
+
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cargopulse
+      POSTGRES_USER: cargopulse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cargopulse}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U cargopulse -d cargopulse']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  server:
+    build:
+      context: .
+      target: server
+    restart: unless-stopped
+    env_file: .env.docker
+    environment:
+      DATABASE_URL: postgres://cargopulse:${POSTGRES_PASSWORD:-cargopulse}@postgres:5432/cargopulse
+      CLIENT_URL: http://localhost:3000
+    volumes:
+      - storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      target: web
+      args:
+        API_URL: http://server:4000
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    depends_on:
+      - server
+
+volumes:
+  postgres-data:
+  storage:
