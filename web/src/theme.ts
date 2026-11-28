@@ -118,7 +118,7 @@ export const cssVariablesResolver: CSSVariablesResolver = () => ({
     '--cp-success-soft': 'rgba(64, 192, 87, 0.12)',
     '--cp-success-text': 'var(--mantine-color-green-4)',
     '--cp-accent-text': 'var(--mantine-color-indigo-3)',
-    '--cp-strong-text': 'var(--mantine-color-indigo-2)',
+    '--cp-strong-text': '#FFFFFF',
     '--cp-divider': 'var(--mantine-color-dark-5)',
     '--cp-toast-shadow': '0 10px 30px rgba(0, 0, 0, 0.45)',
     // Grey badges ("New", "Off") would be almost black on the navy background
