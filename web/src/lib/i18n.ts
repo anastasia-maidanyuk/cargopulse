@@ -10,9 +10,10 @@ import { en } from './messages/en';
  */
 export type Locale = 'uk' | 'en';
 
-export const LOCALES: { value: Locale; label: string; short: string }[] = [
-  { value: 'uk', label: 'Українська', short: 'UK' },
-  { value: 'en', label: 'English', short: 'EN' },
+/** label: the language's own name; other: its name in the other language, shown as a hint */
+export const LOCALES: { value: Locale; label: string; other: string; short: string }[] = [
+  { value: 'uk', label: 'Українська', other: 'Ukrainian', short: 'UA' },
+  { value: 'en', label: 'English', other: 'Англійська', short: 'EN' },
 ];
 
 const STORAGE_KEY = 'cp-locale';
