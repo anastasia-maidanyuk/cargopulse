@@ -1,11 +1,13 @@
 'use client';
 
-import { ActionIcon, AppShell, Avatar, Center, Group, Loader, Menu, NavLink, Text, UnstyledButton } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { ActionIcon, AppShell, Avatar, Center, Group, Loader, Menu, NavLink, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { useDisclosure, useLocalStorage } from '@mantine/hooks';
 import {
   IconBuildingStore,
   IconChartBar,
   IconChevronDown,
+  IconLayoutSidebarLeftCollapse,
+  IconLayoutSidebarLeftExpand,
   IconLogout,
   IconMenu2,
   IconMapPin,
@@ -53,6 +55,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [opened, { toggle, close }] = useDisclosure();
+  // Desktop menu can be narrowed to an icon rail; the choice is remembered in the browser
+  const [collapsed, setCollapsed] = useLocalStorage({ key: 'cp-nav-collapsed', defaultValue: false });
+  // The phone drawer always shows full labels
+  const compact = collapsed && !opened;
 
   useEffect(() => {
     if (!isLoading && !user) router.replace('/login');
@@ -73,7 +79,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <AppShell
       header={{ height: 64 }}
-      navbar={{ width: 240, breakpoint: 'sm', collapsed: { mobile: !opened } }}
+      navbar={{ width: { base: 240, sm: compact ? 72 : 240 }, breakpoint: 'sm', collapsed: { mobile: !opened } }}
       padding={{ base: 'md', sm: 'lg' }}
     >
       <AppShell.Header px="md">
@@ -131,20 +137,55 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </Group>
       </AppShell.Header>
 
-      <AppShell.Navbar p="sm">
-        {items.map((item) => (
-          <NavLink
-            key={item.href}
-            component={Link}
-            href={item.href}
-            label={item.label}
-            leftSection={<item.icon size={20} stroke={1.6} />}
-            active={pathname.startsWith(item.href)}
-            variant="light"
-            style={{ borderRadius: 'var(--mantine-radius-md)' }}
-            mb={4}
-          />
-        ))}
+      <AppShell.Navbar p="sm" style={{ transition: 'width 200ms ease' }}>
+        <AppShell.Section grow>
+          {items.map((item) => {
+            const link = (
+              <NavLink
+                key={item.href}
+                component={Link}
+                href={item.href}
+                label={compact ? undefined : item.label}
+                aria-label={item.label}
+                leftSection={<item.icon size={20} stroke={1.6} />}
+                active={pathname.startsWith(item.href)}
+                variant="light"
+                style={{ borderRadius: 'var(--mantine-radius-md)' }}
+                styles={compact ? { section: { marginInlineEnd: 0 }, root: { justifyContent: 'center' } } : undefined}
+                mb={4}
+              />
+            );
+            // In the narrow rail the label is shown as a tooltip
+            return compact ? (
+              <Tooltip key={item.href} label={item.label} position="right" withArrow>
+                {link}
+              </Tooltip>
+            ) : (
+              link
+            );
+          })}
+        </AppShell.Section>
+        <AppShell.Section visibleFrom="sm">
+          <Tooltip label={compact ? 'Розгорнути меню' : 'Згорнути меню'} position="right" withArrow disabled={!compact}>
+            <NavLink
+              component="button"
+              onClick={() => setCollapsed((c) => !c)}
+              label={compact ? undefined : 'Згорнути меню'}
+              aria-label={compact ? 'Розгорнути меню' : 'Згорнути меню'}
+              aria-expanded={!compact}
+              leftSection={
+                compact ? (
+                  <IconLayoutSidebarLeftExpand size={20} stroke={1.6} />
+                ) : (
+                  <IconLayoutSidebarLeftCollapse size={20} stroke={1.6} />
+                )
+              }
+              c="dimmed"
+              style={{ borderRadius: 'var(--mantine-radius-md)' }}
+              styles={compact ? { section: { marginInlineEnd: 0 }, root: { justifyContent: 'center' } } : undefined}
+            />
+          </Tooltip>
+        </AppShell.Section>
       </AppShell.Navbar>
 
       <AppShell.Main bg="var(--cp-app-bg)">{children}</AppShell.Main>
