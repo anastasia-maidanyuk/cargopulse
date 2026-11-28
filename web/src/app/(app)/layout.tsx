@@ -189,13 +189,21 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             aria-label={compact ? 'Розгорнути меню' : 'Згорнути меню'}
             aria-expanded={!compact}
             radius="xl"
-            size={28}
-            variant="white"
-            color="indigo"
+            size={32}
+            variant="filled"
+            color="coral"
             pos="absolute"
             top="50%"
-            right={-14}
-            style={{ transform: 'translateY(-50%)', boxShadow: '0 4px 14px rgba(55, 48, 163, 0.35)', zIndex: 2 }}
+            right={-16}
+            className="cp-nav-toggle"
+            // Coral accent of the logo; a ring of the page background makes it look cut into the panel edge
+            style={{
+              transform: 'translateY(-50%)',
+              background: 'var(--cp-grad-coral)',
+              border: '3px solid var(--cp-app-bg)',
+              boxShadow: '0 4px 12px rgba(225, 29, 72, 0.35)',
+              zIndex: 2,
+            }}
           >
             {compact ? <IconChevronRight size={16} stroke={2.2} /> : <IconChevronLeft size={16} stroke={2.2} />}
           </ActionIcon>

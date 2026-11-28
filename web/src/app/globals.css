@@ -41,3 +41,12 @@ body {
     grid-template-columns: 400px 1fr;
   }
 }
+
+/* Sidebar collapse toggle: a little lift on hover */
+.cp-nav-toggle {
+  transition: filter 150ms ease, box-shadow 150ms ease;
+}
+.cp-nav-toggle:hover {
+  filter: brightness(1.08);
+  box-shadow: 0 6px 16px rgba(225, 29, 72, 0.5) !important;
+}
