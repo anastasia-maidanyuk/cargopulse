@@ -1,59 +1,79 @@
 import dayjs from 'dayjs';
-import 'dayjs/locale/uk';
 import timezone from 'dayjs/plugin/timezone';
 import utc from 'dayjs/plugin/utc';
-import type { OrderStatus, ProofStatus, TripStatus, UserRole, VehicleStatus, VehicleType } from './types';
+import { getLocale, localeFormats, t } from './i18n';
+import type { OptimizationMethod, OrderStatus, ProofStatus, TripStatus, UserRole, VehicleStatus, VehicleType } from './types';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
-dayjs.locale('uk');
 
 // Trips are planned in Kyiv time, so timestamps are shown in Kyiv time whatever the browser timezone is
 export const APP_TIMEZONE = 'Europe/Kyiv';
 
-export const ROLE_LABELS: Record<UserRole, string> = {
+/** Labels are kept in Ukrainian and translated when read, so a language switch needs no other changes. */
+function translated<K extends string>(map: Record<K, string>): Record<K, string> {
+  const out = {} as Record<K, string>;
+  for (const key of Object.keys(map) as K[]) Object.defineProperty(out, key, { enumerable: true, get: () => t(map[key]) });
+  return out;
+}
+
+function statuses<K extends string>(map: Record<K, [label: string, color: string]>): Record<K, { label: string; color: string }> {
+  const out = {} as Record<K, { label: string; color: string }>;
+  for (const key of Object.keys(map) as K[]) {
+    const [label, color] = map[key];
+    out[key] = {
+      color,
+      get label() {
+        return t(label);
+      },
+    };
+  }
+  return out;
+}
+
+export const ROLE_LABELS = translated<UserRole>({
   admin: 'Адміністратор',
   manager: 'Менеджер',
   driver: 'Водій',
-};
+});
 
-export const VEHICLE_TYPE_LABELS: Record<VehicleType, string> = {
+export const VEHICLE_TYPE_LABELS = translated<VehicleType>({
   van: 'Фургон',
   truck_3_5t: 'Вантажівка 3,5 т',
   truck_7_5t: 'Вантажівка 7,5 т',
   truck_12t: 'Вантажівка 12 т',
   refrigerator: 'Рефрижератор',
   semi_trailer: 'Напівпричіп',
-};
+});
 
-export const VEHICLE_STATUS: Record<VehicleStatus, { label: string; color: string }> = {
-  available: { label: 'Вільний', color: 'green' },
-  on_trip: { label: 'У рейсі', color: 'coral' },
-  maintenance: { label: 'На ТО', color: 'orange' },
-};
+export const VEHICLE_STATUS = statuses<VehicleStatus>({
+  available: ['Вільний', 'green'],
+  on_trip: ['У рейсі', 'coral'],
+  maintenance: ['На ТО', 'orange'],
+});
 
-export const ORDER_STATUS: Record<OrderStatus, { label: string; color: string }> = {
-  new: { label: 'Нове', color: 'gray' },
-  planned: { label: 'Заплановано', color: 'indigo' },
-  in_transit: { label: 'В дорозі', color: 'coral' },
-  delivered: { label: 'Доставлено', color: 'green' },
-  delayed: { label: 'Затримано', color: 'orange' },
-  cancelled: { label: 'Скасовано', color: 'red' },
-};
+export const ORDER_STATUS = statuses<OrderStatus>({
+  new: ['Нове', 'gray'],
+  planned: ['Заплановано', 'indigo'],
+  in_transit: ['В дорозі', 'coral'],
+  delivered: ['Доставлено', 'green'],
+  delayed: ['Затримано', 'orange'],
+  cancelled: ['Скасовано', 'red'],
+});
 
-export const TRIP_STATUS: Record<TripStatus, { label: string; color: string }> = {
-  planned: { label: 'Заплановано', color: 'indigo' },
-  in_progress: { label: 'В дорозі', color: 'coral' },
-  completed: { label: 'Завершено', color: 'green' },
-  cancelled: { label: 'Скасовано', color: 'red' },
-};
+export const TRIP_STATUS = statuses<TripStatus>({
+  planned: ['Заплановано', 'indigo'],
+  in_progress: ['В дорозі', 'coral'],
+  completed: ['Завершено', 'green'],
+  cancelled: ['Скасовано', 'red'],
+});
 
-export const PROOF_STATUS: Record<ProofStatus, { label: string; color: string }> = {
-  pending: { label: 'Перевіряється', color: 'gray' },
-  approved: { label: 'Підтверджено', color: 'green' },
-  needs_review: { label: 'На перевірці', color: 'orange' },
-  rejected: { label: 'Відхилено', color: 'red' },
-};
+export const PROOF_STATUS = statuses<ProofStatus>({
+  pending: ['Перевіряється', 'gray'],
+  approved: ['Підтверджено', 'green'],
+  needs_review: ['На перевірці', 'orange'],
+  rejected: ['Відхилено', 'red'],
+});
 
 export const toOptions = <K extends string>(labels: Record<K, string | { label: string }>) =>
   Object.entries(labels).map(([value, label]) => ({
@@ -61,28 +81,34 @@ export const toOptions = <K extends string>(labels: Record<K, string | { label: 
     label: typeof label === 'string' ? label : (label as { label: string }).label,
   }));
 
-const numberFormat = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 });
-export const formatNumber = (value: number | null | undefined) => (value == null ? '—' : numberFormat.format(value));
+const numberFormats = new Map<string, Intl.NumberFormat>();
+export const formatNumber = (value: number | null | undefined) => {
+  if (value == null) return '—';
+  const intl = localeFormats().intl;
+  if (!numberFormats.has(intl)) numberFormats.set(intl, new Intl.NumberFormat(intl, { maximumFractionDigits: 2 }));
+  return numberFormats.get(intl)!.format(value);
+};
 export const formatDate = (value: string | null | undefined) => (value ? dayjs(value).format('DD.MM.YYYY') : '—');
 export const formatDateTime = (value: string | null | undefined) =>
   value ? dayjs(value).tz(APP_TIMEZONE).format('DD.MM.YYYY HH:mm') : '—';
 
 export const formatTime = (value: string | null | undefined) => (value ? dayjs(value).tz(APP_TIMEZONE).format('HH:mm') : '—');
 
-/** 101 -> "1 год 41 хв" */
+/** 101 -> "1 год 41 хв" / "1 h 41 min" */
 export const formatDuration = (minutes: number | null | undefined) => {
   if (minutes == null) return '—';
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  return h ? `${h} год${m ? ` ${m} хв` : ''}` : `${m} хв`;
+  if (!h) return t('{m} хв', { m });
+  return m ? t('{h} год {m} хв', { h, m }) : t('{h} год', { h });
 };
 
-export const DISTANCE_SOURCE_LABELS: Record<'osrm' | 'haversine', string> = {
+export const DISTANCE_SOURCE_LABELS = translated<'osrm' | 'haversine'>({
   osrm: 'дорогами (OSRM)',
   haversine: 'по прямій',
-};
+});
 
-// Server messages are in English; the ones a user can actually trigger are translated here
+// Server messages are in English; in the Ukrainian interface the ones a user can trigger are translated here
 const ERROR_TRANSLATIONS: Record<string, string> = {
   'Incorrect email or password': 'Неправильний email або пароль',
   'Too many login attempts, try again in 15 minutes': 'Забагато спроб входу. Спробуйте через 15 хвилин',
@@ -111,15 +137,17 @@ const ERROR_TRANSLATIONS: Record<string, string> = {
 };
 
 export const translateError = (message: string) => {
+  // The server already answers in English
+  if (getLocale() === 'en') return message;
   const wait = /^A new code can be requested in (\d+) s$/.exec(message);
   if (wait) return `Новий код можна запросити через ${wait[1]} с`;
   return ERROR_TRANSLATIONS[message] ?? message;
 };
 
-export const OPTIMIZATION_METHOD_LABELS: Record<import('./types').OptimizationMethod, string> = {
+export const OPTIMIZATION_METHOD_LABELS = translated<OptimizationMethod>({
   current: 'Поточний порядок',
   nearest_neighbour: 'Найближчий сусід',
   two_opt: 'Найближчий сусід + 2-opt',
   two_opt_or_opt: 'Найближчий сусід + 2-opt + Or-opt',
   exact: 'Точний розв’язок (Гелд–Карп)',
-};
+});

@@ -1,5 +1,6 @@
 import { Group, Text } from '@mantine/core';
 import { BRAND } from '@/theme';
+import { t } from '@/lib/i18n';
 
 /** Monogram: white "C" embracing a coral "P" on an indigo tile. */
 export function LogoMark({ size = 36 }: { size?: number }) {
@@ -31,9 +32,7 @@ export function Logo({ size = 36, withTagline = false }: { size?: number; withTa
           </Text>
         </Text>
         {withTagline && (
-          <Text fz="sm" c="dimmed" mt={4}>
-            моніторинг вантажоперевезень
-          </Text>
+          <Text fz="sm" c="dimmed" mt={4}>{t('моніторинг вантажоперевезень')}</Text>
         )}
       </div>
     </Group>

@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { DISTANCE_SOURCE_LABELS, formatDuration, formatNumber, OPTIMIZATION_METHOD_LABELS } from '@/lib/labels';
 import { notifyError } from '@/lib/notify';
 import type { OptimizationResult } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
 /**
  * Compares the current order of points with the optimisation methods and lets the manager apply the shortest one.
@@ -38,13 +39,9 @@ export function RouteOptimizer({
           disabled={pointIds.length < 2}
           loading={optimize.isPending}
           onClick={() => optimize.mutate()}
-        >
-          Оптимізувати порядок
-        </Button>
+        >{t('Оптимізувати порядок')}</Button>
         {pointIds.length < 2 && (
-          <Text fz="xs" c="dimmed">
-            Додайте щонайменше дві точки
-          </Text>
+          <Text fz="xs" c="dimmed">{t('Додайте щонайменше дві точки')}</Text>
         )}
       </Group>
 
@@ -54,10 +51,10 @@ export function RouteOptimizer({
             <Table fz="sm" verticalSpacing={6}>
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th>Метод</Table.Th>
-                  <Table.Th ta="right">Довжина, км</Table.Th>
-                  <Table.Th ta="right">Час у дорозі</Table.Th>
-                  <Table.Th ta="right">Розрахунок, мс</Table.Th>
+                  <Table.Th>{t('Метод')}</Table.Th>
+                  <Table.Th ta="right">{t('Довжина, км')}</Table.Th>
+                  <Table.Th ta="right">{t('Час у дорозі')}</Table.Th>
+                  <Table.Th ta="right">{t('Розрахунок, мс')}</Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -82,28 +79,23 @@ export function RouteOptimizer({
               </Table.Tbody>
             </Table>
           </Table.ScrollContainer>
-          <Text fz="xs" c="dimmed" mt={4}>
-            Відстані {DISTANCE_SOURCE_LABELS[data.source]}; маршрут: склад → точки → склад.
-          </Text>
+          <Text fz="xs" c="dimmed" mt={4}>{t('Відстані')}{' '}{DISTANCE_SOURCE_LABELS[data.source]}{t('; маршрут: склад → точки → склад.')}</Text>
           {data.best.savingKm > 0 ? (
             <Alert color="green" mt="sm" p="xs" icon={<IconRouteAltLeft size={18} />}>
               <Group justify="space-between" gap="xs">
-                <Text fz="sm" component="div">
-                  Коротше на <b>{formatNumber(data.best.savingKm)} км</b>{' '}
+                <Text fz="sm" component="div">{t('Коротше на')}{' '}<b>{formatNumber(data.best.savingKm)}{' '}{t('км')}</b>{' '}
                   <Badge color="green" variant="light">
                     −{formatNumber(data.best.savingPercent)}%
                   </Badge>
                 </Text>
-                <Button size="xs" color="green" onClick={() => onApply(data.best.pointIds)}>
-                  Застосувати порядок
-                </Button>
+                <Button size="xs" color="green" onClick={() => onApply(data.best.pointIds)}>{t('Застосувати порядок')}</Button>
               </Group>
             </Alert>
           ) : (
             <Text fz="sm" c="var(--cp-success-text)" mt="sm">
               {data.results.some((r) => r.method === 'exact')
-                ? 'Поточний порядок уже найкоротший.'
-                : 'Евристики не знайшли коротшого порядку.'}
+                ? t('Поточний порядок уже найкоротший.')
+                : t('Евристики не знайшли коротшого порядку.')}
             </Text>
           )}
         </Paper>

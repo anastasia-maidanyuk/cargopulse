@@ -1,7 +1,8 @@
 import { TextInput } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
+import { t } from '@/lib/i18n';
 
-export function SearchInput({ value, onChange, placeholder = 'Пошук…' }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+export function SearchInput({ value, onChange, placeholder = t('Пошук…') }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
   return (
     <TextInput
       value={value}

@@ -7,12 +7,13 @@ import { ColorSchemeScript, mantineHtmlProps } from '@mantine/core';
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import { Providers } from '@/components/providers';
+import { t } from '@/lib/i18n';
 
 const inter = Inter({ subsets: ['latin', 'cyrillic'], variable: '--font-inter' });
 
 export const metadata: Metadata = {
   title: { default: 'CargoPulse', template: '%s · CargoPulse' },
-  description: 'Інформаційна система підтримки діяльності логістичної компанії',
+  description: t('Інформаційна система підтримки діяльності логістичної компанії'),
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

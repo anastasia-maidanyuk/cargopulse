@@ -18,6 +18,7 @@ import { api, type Page } from '@/lib/api';
 import { DISTANCE_SOURCE_LABELS, formatDuration, formatNumber } from '@/lib/labels';
 import { notifyError, notifySuccess } from '@/lib/notify';
 import type { DeliveryPoint, Route, RouteDetails } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
 type Editing = Route | 'new' | null;
 
@@ -27,32 +28,32 @@ export default function RoutesPage() {
   const [editing, setEditing] = useState<Editing>(null);
 
   const columns: Column<Route>[] = [
-    { key: 'name', title: 'Маршрут', render: (r) => <Text fw={600}>{r.name}</Text> },
+    { key: 'name', title: t('Маршрут'), render: (r) => <Text fw={600}>{r.name}</Text> },
     {
       key: 'driver',
-      title: 'Водій',
-      render: (r) => r.driverName ?? <Badge color="orange">не призначено</Badge>,
+      title: t('Водій'),
+      render: (r) => r.driverName ?? <Badge color="orange">{t('не призначено')}</Badge>,
     },
     {
       key: 'vehicle',
-      title: 'Транспорт',
+      title: t('Транспорт|одиниця'),
       render: (r) =>
         r.vehicleModel ? (
           <Text fz="sm">
             {r.vehicleModel} · <Text span ff="monospace" fz="sm">{r.licensePlate}</Text>
           </Text>
         ) : (
-          <Badge color="orange">не призначено</Badge>
+          <Badge color="orange">{t('не призначено')}</Badge>
         ),
     },
-    { key: 'points', title: 'Точок', align: 'center', render: (r) => <Badge color="gray">{r.pointsCount}</Badge> },
+    { key: 'points', title: t('Точок'), align: 'center', render: (r) => <Badge color="gray">{r.pointsCount}</Badge> },
     {
       key: 'distance',
-      title: 'Довжина, км',
+      title: t('Довжина, км'),
       align: 'right',
       render: (r) => (
         <Tooltip
-          label={`${DISTANCE_SOURCE_LABELS[r.distanceSource ?? 'haversine']}; по прямій ${formatNumber(r.straightDistanceKm)} км`}
+          label={t('{value0}; по прямій {straightDistanceKm} км', { value0: DISTANCE_SOURCE_LABELS[r.distanceSource ?? 'haversine'], straightDistanceKm: formatNumber(r.straightDistanceKm) })}
           disabled={r.distanceKm == null}
         >
           <Text fz="sm" span>
@@ -61,7 +62,7 @@ export default function RoutesPage() {
         </Tooltip>
       ),
     },
-    { key: 'duration', title: 'Час у дорозі', align: 'right', render: (r) => formatDuration(r.durationMin) },
+    { key: 'duration', title: t('Час у дорозі'), align: 'right', render: (r) => formatDuration(r.durationMin) },
     {
       key: 'actions',
       title: '',
@@ -70,10 +71,10 @@ export default function RoutesPage() {
         <RowActions
           onEdit={() => setEditing(r)}
           onDelete={() =>
-            remove.mutate(r.id, { onSuccess: () => notifySuccess('Маршрут видалено'), onError: (e) => notifyError(e) })
+            remove.mutate(r.id, { onSuccess: () => notifySuccess(t('Маршрут видалено')), onError: (e) => notifyError(e) })
           }
-          deleteTitle={`Видалити маршрут «${r.name}»?`}
-          deleteText="Точки маршруту залишаться в системі, але стануть непризначеними."
+          deleteTitle={t('Видалити маршрут «{name}»?', { name: r.name })}
+          deleteText={t('Точки маршруту залишаться в системі, але стануть непризначеними.')}
         />
       ),
     },
@@ -82,16 +83,14 @@ export default function RoutesPage() {
   return (
     <>
       <PageHeader
-        title="Маршрути"
-        description="Постійні маршрути: водій, транспорт і порядок об’їзду точок"
+        title={t('Маршрути')}
+        description={t('Постійні маршрути: водій, транспорт і порядок об’їзду точок')}
         actions={
-          <Button leftSection={<IconPlus size={18} />} onClick={() => setEditing('new')}>
-            Новий маршрут
-          </Button>
+          <Button leftSection={<IconPlus size={18} />} onClick={() => setEditing('new')}>{t('Новий маршрут')}</Button>
         }
       />
       <Group mb="md">
-        <SearchInput value={list.search} onChange={list.setSearch} placeholder="Назва, водій або номер авто" />
+        <SearchInput value={list.search} onChange={list.setSearch} placeholder={t('Назва, водій або номер авто')} />
       </Group>
       <DataTable
         columns={columns}
@@ -102,12 +101,12 @@ export default function RoutesPage() {
         pageSize={list.pageSize}
         onPageChange={list.setPage}
         onRowClick={setEditing}
-        emptyText="Маршрутів ще немає"
+        emptyText={t('Маршрутів ще немає')}
       />
       <Modal
         opened={editing !== null}
         onClose={() => setEditing(null)}
-        title={editing && editing !== 'new' ? 'Редагування маршруту' : 'Новий маршрут'}
+        title={editing && editing !== 'new' ? t('Редагування маршруту') : t('Новий маршрут')}
         size="xl"
       >
         {editing && <RouteEditor key={editing === 'new' ? 'new' : editing.id} routeId={editing === 'new' ? null : editing.id} onDone={() => setEditing(null)} />}
@@ -122,7 +121,7 @@ function RouteEditor({ routeId, onDone }: { routeId: string | null; onDone: () =
     queryFn: () => api<RouteDetails>(`/routes/${routeId}`),
     enabled: !!routeId,
   });
-  if (routeId && (isLoading || !route)) return <Text c="dimmed">Завантаження…</Text>;
+  if (routeId && (isLoading || !route)) return <Text c="dimmed">{t('Завантаження…')}</Text>;
   return <RouteForm route={route ?? null} onDone={onDone} />;
 }
 
@@ -153,7 +152,7 @@ function RouteForm({ route, onDone }: { route: RouteDetails | null; onDone: () =
 
   const form = useForm({
     initialValues: { name: route?.name ?? '', driverId: route?.driverId ?? null, vehicleId: route?.vehicleId ?? null },
-    validate: { name: (v) => (v.trim().length >= 2 ? null : 'Вкажіть назву') },
+    validate: { name: (v) => (v.trim().length >= 2 ? null : t('Вкажіть назву')) },
   });
 
   // Stored legs are valid only while the points keep the saved order
@@ -174,13 +173,13 @@ function RouteForm({ route, onDone }: { route: RouteDetails | null; onDone: () =
 
   const submit = form.onSubmit((v) => {
     if (points.length === 0) {
-      setPointsError('Додайте хоча б одну точку');
+      setPointsError(t('Додайте хоча б одну точку'));
       return;
     }
     const body = { ...v, pointIds: points.map((p) => p.id) };
     const options = {
       onSuccess: () => {
-        notifySuccess(route ? 'Маршрут збережено' : 'Маршрут створено');
+        notifySuccess(route ? t('Маршрут збережено') : t('Маршрут створено'));
         onDone();
       },
       onError: (e: unknown) => notifyError(e, form),
@@ -193,15 +192,13 @@ function RouteForm({ route, onDone }: { route: RouteDetails | null; onDone: () =
     <form onSubmit={submit} noValidate>
       <Stack>
         <SimpleGrid cols={{ base: 1, sm: 3 }}>
-          <TextInput label="Назва" placeholder="Київ — Південь" withAsterisk {...form.getInputProps('name')} />
-          <DriverSelect label="Водій" clearable {...form.getInputProps('driverId')} />
-          <VehicleSelect label="Транспорт" clearable {...form.getInputProps('vehicleId')} />
+          <TextInput label={t('Назва')} placeholder={t('Київ — Південь')} withAsterisk {...form.getInputProps('name')} />
+          <DriverSelect label={t('Водій')} clearable {...form.getInputProps('driverId')} />
+          <VehicleSelect label={t('Транспорт|одиниця')} clearable {...form.getInputProps('vehicleId')} />
         </SimpleGrid>
 
         <div>
-          <Text fz="sm" fw={500} mb={6}>
-            Точки в порядку об’їзду
-          </Text>
+          <Text fz="sm" fw={500} mb={6}>{t('Точки в порядку об’їзду')}</Text>
           <Stack gap={6}>
             {points.map((p, i) => (
               <Paper key={p.id} px="sm" py={8} bg="var(--cp-soft)">
@@ -219,19 +216,19 @@ function RouteForm({ route, onDone }: { route: RouteDetails | null; onDone: () =
                       </Text>
                       {savedOrder && p.legDistanceKm != null && (
                         <Text fz="xs" c="var(--cp-accent-text)">
-                          {i === 0 ? 'від складу' : 'від попередньої точки'}: {formatNumber(p.legDistanceKm)} км · {formatDuration(p.legDurationMin)}
+                          {i === 0 ? t('від складу') : t('від попередньої точки')}: {formatNumber(p.legDistanceKm)}{' '}{t('км ·')}{' '}{formatDuration(p.legDurationMin)}
                         </Text>
                       )}
                     </div>
                   </Group>
                   <Group gap={2} wrap="nowrap">
-                    <ActionIcon variant="subtle" color="gray" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Вище">
+                    <ActionIcon variant="subtle" color="gray" disabled={i === 0} onClick={() => move(i, -1)} aria-label={t('Вище')}>
                       <IconArrowUp size={16} />
                     </ActionIcon>
-                    <ActionIcon variant="subtle" color="gray" disabled={i === points.length - 1} onClick={() => move(i, 1)} aria-label="Нижче">
+                    <ActionIcon variant="subtle" color="gray" disabled={i === points.length - 1} onClick={() => move(i, 1)} aria-label={t('Нижче')}>
                       <IconArrowDown size={16} />
                     </ActionIcon>
-                    <ActionIcon variant="subtle" color="red" onClick={() => setPoints((prev) => prev.filter((x) => x.id !== p.id))} aria-label="Прибрати">
+                    <ActionIcon variant="subtle" color="red" onClick={() => setPoints((prev) => prev.filter((x) => x.id !== p.id))} aria-label={t('Прибрати')}>
                       <IconX size={16} />
                     </ActionIcon>
                   </Group>
@@ -242,38 +239,32 @@ function RouteForm({ route, onDone }: { route: RouteDetails | null; onDone: () =
           <Select
             mt="sm"
             searchable
-            placeholder="+ Додати точку до маршруту"
-            nothingFoundMessage="Вільних точок немає"
+            placeholder={t('+ Додати точку до маршруту')}
+            nothingFoundMessage={t('Вільних точок немає')}
             data={options}
             value={null}
             onChange={addPoint}
             error={pointsError}
           />
-          <Text fz="xs" c="dimmed" mt={4}>
-            Показано лише точки, які ще не входять до інших маршрутів.
-          </Text>
+          <Text fz="xs" c="dimmed" mt={4}>{t('Показано лише точки, які ще не входять до інших маршрутів.')}</Text>
           <RouteOptimizer
             pointIds={points.map((p) => p.id)}
             pointNames={Object.fromEntries(points.map((p) => [p.id, p.name]))}
             onApply={(order) => {
               setPoints((prev) => order.map((id) => prev.find((p) => p.id === id)!).filter(Boolean));
-              notifySuccess('Порядок точок змінено. Збережіть маршрут, щоб застосувати його до нових рейсів');
+              notifySuccess(t('Порядок точок змінено. Збережіть маршрут, щоб застосувати його до нових рейсів'));
             }}
           />
           {route && route.distanceKm != null && (
             <Paper withBorder px="sm" py={8} mt="sm">
               {savedOrder ? (
-                <Text fz="sm">
-                  Склад → точки → склад: <b>{formatNumber(route.distanceKm)} км</b>, у дорозі {formatDuration(route.durationMin)}
-                  {route.returnLeg && ` (повернення ${formatNumber(route.returnLeg.distanceKm)} км)`}.{' '}
+                <Text fz="sm">{t('Склад → точки → склад:')}{' '}<b>{formatNumber(route.distanceKm)}{' '}{t('км')}</b>{t(', у дорозі')}{' '}{formatDuration(route.durationMin)}
+                  {route.returnLeg && t(' (повернення {distanceKm} км)', { distanceKm: formatNumber(route.returnLeg.distanceKm) })}.{' '}
                   <Text span c="dimmed" fz="xs">
-                    {DISTANCE_SOURCE_LABELS[route.distanceSource ?? 'haversine']}; по прямій {formatNumber(route.straightDistanceKm)} км
-                  </Text>
+                    {DISTANCE_SOURCE_LABELS[route.distanceSource ?? 'haversine']}{t('; по прямій')}{' '}{formatNumber(route.straightDistanceKm)}{' '}{t('км')}</Text>
                 </Text>
               ) : (
-                <Text fz="sm" c="dimmed">
-                  Довжину й час маршруту буде перераховано після збереження.
-                </Text>
+                <Text fz="sm" c="dimmed">{t('Довжину й час маршруту буде перераховано після збереження.')}</Text>
               )}
             </Paper>
           )}

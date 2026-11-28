@@ -7,6 +7,7 @@ import { api, openFile } from '@/lib/api';
 import { formatDateTime } from '@/lib/labels';
 import { notifyError, notifySuccess } from '@/lib/notify';
 import type { TripDocument, TripStatus } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
 export const tripDocumentsKey = (tripId: string) => ['trips', 'documents', tripId];
 
@@ -24,7 +25,7 @@ export function TripDocuments({ tripId, tripStatus, canGenerate }: { tripId: str
     mutationFn: () => api<TripDocument[]>(`/trips/${tripId}/documents`, { method: 'POST' }),
     onSuccess: (data) => {
       queryClient.setQueryData(tripDocumentsKey(tripId), data);
-      notifySuccess('Документи сформовано');
+      notifySuccess(t('Документи сформовано'));
     },
     onError: (e) => notifyError(e),
   });
@@ -36,12 +37,9 @@ export function TripDocuments({ tripId, tripStatus, canGenerate }: { tripId: str
     <Card withBorder padding="md">
       <Group justify="space-between" mb="sm">
         <div>
-          <Title order={2} fz="h4">
-            Документи
-          </Title>
+          <Title order={2} fz="h4">{t('Документи')}</Title>
           {sheet && (
-            <Text fz="xs" c="dimmed">
-              Сформовано {formatDateTime(sheet.createdAt)}
+            <Text fz="xs" c="dimmed">{t('Сформовано')}{' '}{formatDateTime(sheet.createdAt)}
             </Text>
           )}
         </div>
@@ -53,25 +51,20 @@ export function TripDocuments({ tripId, tripStatus, canGenerate }: { tripId: str
             loading={generate.isPending}
             onClick={() => generate.mutate()}
           >
-            {docs.length ? 'Сформувати заново' : 'Сформувати ТТН і подорожній лист'}
+            {docs.length ? t('Сформувати заново') : t('Сформувати ТТН і подорожній лист')}
           </Button>
         )}
       </Group>
       {isLoading ? null : docs.length === 0 ? (
-        <Text fz="sm" c="dimmed">
-          Документи ще не сформовано
-        </Text>
+        <Text fz="sm" c="dimmed">{t('Документи ще не сформовано')}</Text>
       ) : (
         <Stack gap={6}>
           {sheet && (
-            <Button variant="default" justify="flex-start" leftSection={<IconFileText size={18} />} onClick={() => openDocument(sheet)}>
-              Подорожній лист
-            </Button>
+            <Button variant="default" justify="flex-start" leftSection={<IconFileText size={18} />} onClick={() => openDocument(sheet)}>{t('Подорожній лист')}</Button>
           )}
           <Group gap="xs">
             {waybills.map((d) => (
-              <Button key={d.id} variant="subtle" size="compact-sm" leftSection={<IconFileText size={16} />} onClick={() => openDocument(d)}>
-                ТТН {d.orderNumber}
+              <Button key={d.id} variant="subtle" size="compact-sm" leftSection={<IconFileText size={16} />} onClick={() => openDocument(d)}>{t('ТТН')}{' '}{d.orderNumber}
               </Button>
             ))}
           </Group>

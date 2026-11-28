@@ -13,6 +13,7 @@ import { useCrud } from '@/hooks/use-crud';
 import { usePagedList } from '@/hooks/use-paged-list';
 import { notifyError, notifySuccess } from '@/lib/notify';
 import type { Client } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
 type Editing = Client | 'new' | null;
 
@@ -22,11 +23,11 @@ export default function ClientsPage() {
   const [editing, setEditing] = useState<Editing>(null);
 
   const columns: Column<Client>[] = [
-    { key: 'name', title: 'Назва', render: (c) => <Text fw={500}>{c.name}</Text> },
-    { key: 'edrpou', title: 'ЄДРПОУ', render: (c) => c.edrpou ?? '—' },
-    { key: 'phone', title: 'Телефон', render: (c) => c.phone ?? '—' },
+    { key: 'name', title: t('Назва'), render: (c) => <Text fw={500}>{c.name}</Text> },
+    { key: 'edrpou', title: t('ЄДРПОУ'), render: (c) => c.edrpou ?? '—' },
+    { key: 'phone', title: t('Телефон'), render: (c) => c.phone ?? '—' },
     { key: 'email', title: 'Email', render: (c) => c.email ?? '—' },
-    { key: 'points', title: 'Точок', align: 'center', render: (c) => <Badge color="gray">{c.pointsCount}</Badge> },
+    { key: 'points', title: t('Точок'), align: 'center', render: (c) => <Badge color="gray">{c.pointsCount}</Badge> },
     {
       key: 'actions',
       title: '',
@@ -35,9 +36,9 @@ export default function ClientsPage() {
         <RowActions
           onEdit={() => setEditing(c)}
           onDelete={() =>
-            remove.mutate(c.id, { onSuccess: () => notifySuccess('Клієнта видалено'), onError: (e) => notifyError(e) })
+            remove.mutate(c.id, { onSuccess: () => notifySuccess(t('Клієнта видалено')), onError: (e) => notifyError(e) })
           }
-          deleteTitle={`Видалити клієнта «${c.name}»?`}
+          deleteTitle={t('Видалити клієнта «{name}»?', { name: c.name })}
         />
       ),
     },
@@ -46,16 +47,14 @@ export default function ClientsPage() {
   return (
     <>
       <PageHeader
-        title="Клієнти"
-        description="Компанії-замовники та їхні реквізити"
+        title={t('Клієнти')}
+        description={t('Компанії-замовники та їхні реквізити')}
         actions={
-          <Button leftSection={<IconPlus size={18} />} onClick={() => setEditing('new')}>
-            Додати клієнта
-          </Button>
+          <Button leftSection={<IconPlus size={18} />} onClick={() => setEditing('new')}>{t('Додати клієнта')}</Button>
         }
       />
       <Group mb="md">
-        <SearchInput value={list.search} onChange={list.setSearch} placeholder="Назва або ЄДРПОУ" />
+        <SearchInput value={list.search} onChange={list.setSearch} placeholder={t('Назва або ЄДРПОУ')} />
       </Group>
       <DataTable
         columns={columns}
@@ -66,7 +65,7 @@ export default function ClientsPage() {
         pageSize={list.pageSize}
         onPageChange={list.setPage}
         onRowClick={setEditing}
-        emptyText="Клієнтів ще немає"
+        emptyText={t('Клієнтів ще немає')}
       />
       <ClientModal editing={editing} onClose={() => setEditing(null)} />
     </>
@@ -76,7 +75,7 @@ export default function ClientsPage() {
 function ClientModal({ editing, onClose }: { editing: Editing; onClose: () => void }) {
   const client = editing && editing !== 'new' ? editing : null;
   return (
-    <Modal opened={editing !== null} onClose={onClose} title={client ? 'Редагування клієнта' : 'Новий клієнт'} size="md">
+    <Modal opened={editing !== null} onClose={onClose} title={client ? t('Редагування клієнта') : t('Новий клієнт')} size="md">
       {editing && <ClientForm key={client?.id ?? 'new'} client={client} onDone={onClose} />}
     </Modal>
   );
@@ -92,10 +91,10 @@ function ClientForm({ client, onDone }: { client: Client | null; onDone: () => v
       email: client?.email ?? '',
     },
     validate: {
-      name: (v) => (v.trim().length >= 2 ? null : 'Мінімум 2 символи'),
-      edrpou: (v) => (!v || /^\d{8}(\d{2})?$/.test(v) ? null : 'ЄДРПОУ — 8 або 10 цифр'),
-      phone: (v) => (!v || /^\+380\d{9}$/.test(v) ? null : 'Формат +380XXXXXXXXX'),
-      email: (v) => (!v || /^\S+@\S+\.\S+$/.test(v) ? null : 'Некоректний email'),
+      name: (v) => (v.trim().length >= 2 ? null : t('Мінімум 2 символи')),
+      edrpou: (v) => (!v || /^\d{8}(\d{2})?$/.test(v) ? null : t('ЄДРПОУ — 8 або 10 цифр')),
+      phone: (v) => (!v || /^\+380\d{9}$/.test(v) ? null : t('Формат +380XXXXXXXXX')),
+      email: (v) => (!v || /^\S+@\S+\.\S+$/.test(v) ? null : t('Некоректний email')),
     },
   });
 
@@ -103,7 +102,7 @@ function ClientForm({ client, onDone }: { client: Client | null; onDone: () => v
     const body = { name: values.name, edrpou: values.edrpou || null, phone: values.phone || null, email: values.email || null };
     const options = {
       onSuccess: () => {
-        notifySuccess(client ? 'Зміни збережено' : 'Клієнта додано');
+        notifySuccess(client ? t('Зміни збережено') : t('Клієнта додано'));
         onDone();
       },
       onError: (e: unknown) => notifyError(e, form),
@@ -115,9 +114,9 @@ function ClientForm({ client, onDone }: { client: Client | null; onDone: () => v
   return (
     <form onSubmit={submit} noValidate>
       <Stack>
-        <TextInput label="Назва" withAsterisk data-autofocus {...form.getInputProps('name')} />
-        <TextInput label="ЄДРПОУ" {...form.getInputProps('edrpou')} />
-        <TextInput label="Телефон" placeholder="+380XXXXXXXXX" {...form.getInputProps('phone')} />
+        <TextInput label={t('Назва')} withAsterisk data-autofocus {...form.getInputProps('name')} />
+        <TextInput label={t('ЄДРПОУ')} {...form.getInputProps('edrpou')} />
+        <TextInput label={t('Телефон')} placeholder="+380XXXXXXXXX" {...form.getInputProps('phone')} />
         <TextInput label="Email" {...form.getInputProps('email')} />
         <FormButtons onCancel={onDone} loading={create.isPending || update.isPending} />
       </Stack>

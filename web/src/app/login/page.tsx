@@ -1,16 +1,18 @@
 'use client';
 
-import { Alert, Anchor, Box, Button, Center, Paper, PasswordInput, PinInput, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Anchor, Box, Button, Center, Group, Paper, PasswordInput, PinInput, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { IconAlertCircle, IconShieldLock } from '@tabler/icons-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { ColorSchemeToggle } from '@/components/color-scheme-toggle';
+import { LanguageSwitch } from '@/components/language-switch';
 import { Logo } from '@/components/logo';
 import { api, ApiError } from '@/lib/api';
 import { translateError } from '@/lib/labels';
 import type { User } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
 type LoginResponse =
   | { user: User; mfaRequired?: false }
@@ -43,8 +45,8 @@ export default function LoginPage() {
   const form = useForm({
     initialValues: { email: '', password: '' },
     validate: {
-      email: (v) => (/^\S+@\S+\.\S+$/.test(v) ? null : 'Введіть коректний email'),
-      password: (v) => (v ? null : 'Введіть пароль'),
+      email: (v) => (/^\S+@\S+\.\S+$/.test(v) ? null : t('Введіть коректний email')),
+      password: (v) => (v ? null : t('Введіть пароль')),
     },
   });
 
@@ -53,7 +55,7 @@ export default function LoginPage() {
   }, [user, router]);
 
   const showError = (e: unknown) =>
-    setError(e instanceof ApiError ? translateError(e.message) : 'Сервер недоступний. Спробуйте пізніше');
+    setError(e instanceof ApiError ? translateError(e.message) : t('Сервер недоступний. Спробуйте пізніше'));
 
   const submit = form.onSubmit(async (values) => {
     setError(null);
@@ -118,7 +120,10 @@ export default function LoginPage() {
   return (
     <Center mih="100vh" p="md" bg="var(--cp-soft)" pos="relative">
       <Box pos="absolute" top={16} right={16}>
-        <ColorSchemeToggle />
+        <Group gap={4}>
+          <LanguageSwitch />
+          <ColorSchemeToggle />
+        </Group>
       </Box>
       <Box w="100%" maw={420}>
         <Center mb="xl">
@@ -137,16 +142,12 @@ export default function LoginPage() {
                   <IconShieldLock size={40} stroke={1.4} color="var(--mantine-color-indigo-6)" />
                 </Center>
                 <div>
-                  <Title order={2} fz="h3" ta="center" mb={4}>
-                    Підтвердження входу
-                  </Title>
+                  <Title order={2} fz="h3" ta="center" mb={4}>{t('Підтвердження входу')}</Title>
                   <Text c="dimmed" fz="sm" ta="center">
                     {method === 'email' ? (
-                      <>
-                        Ми надіслали шестизначний код на <b>{maskedEmail}</b>. Код діє 10 хвилин
-                      </>
+                      <>{t('Ми надіслали шестизначний код на')}{' '}<b>{maskedEmail}</b>{t('. Код діє 10 хвилин')}</>
                     ) : (
-                      'Введіть шестизначний код із застосунку-автентифікатора'
+                      t('Введіть шестизначний код із застосунку-автентифікатора')
                     )}
                   </Text>
                 </div>
@@ -165,15 +166,13 @@ export default function LoginPage() {
                     value={code}
                     onChange={setCode}
                     disabled={submitting}
-                    aria-label="Код підтвердження"
+                    aria-label={t('Код підтвердження')}
                   />
                 </Center>
-                <Button type="submit" loading={submitting} disabled={code.length !== 6} fullWidth>
-                  Підтвердити
-                </Button>
+                <Button type="submit" loading={submitting} disabled={code.length !== 6} fullWidth>{t('Підтвердити')}</Button>
                 {method === 'email' && (
                   <Button variant="subtle" size="compact-sm" onClick={resend} loading={resending} disabled={resendIn > 0}>
-                    {resendIn > 0 ? `Надіслати код ще раз через ${resendIn} с` : 'Надіслати код ще раз'}
+                    {resendIn > 0 ? t('Надіслати код ще раз через {resendIn} с', { resendIn }) : t('Надіслати код ще раз')}
                   </Button>
                 )}
                 <Anchor
@@ -185,19 +184,13 @@ export default function LoginPage() {
                     setMfaToken(null);
                     setError(null);
                   }}
-                >
-                  Повернутися до входу
-                </Anchor>
+                >{t('Повернутися до входу')}</Anchor>
               </Stack>
             </form>
           ) : (
             <>
-              <Title order={2} fz="h3" mb={4}>
-                Вхід до системи
-              </Title>
-              <Text c="dimmed" fz="sm" mb="lg">
-                Використайте обліковий запис, виданий адміністратором
-              </Text>
+              <Title order={2} fz="h3" mb={4}>{t('Вхід до системи')}</Title>
+              <Text c="dimmed" fz="sm" mb="lg">{t('Використайте обліковий запис, виданий адміністратором')}</Text>
               <form onSubmit={submit} noValidate>
                 <Stack>
                   {error && (
@@ -206,10 +199,8 @@ export default function LoginPage() {
                     </Alert>
                   )}
                   <TextInput label="Email" placeholder="name@company.ua" autoComplete="email" {...form.getInputProps('email')} />
-                  <PasswordInput label="Пароль" autoComplete="current-password" {...form.getInputProps('password')} />
-                  <Button type="submit" loading={submitting} fullWidth mt="sm">
-                    Увійти
-                  </Button>
+                  <PasswordInput label={t('Пароль')} autoComplete="current-password" {...form.getInputProps('password')} />
+                  <Button type="submit" loading={submitting} fullWidth mt="sm">{t('Увійти')}</Button>
                 </Stack>
               </form>
             </>

@@ -27,10 +27,12 @@ import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { ColorSchemeToggle } from '@/components/color-scheme-toggle';
+import { LanguageSwitch } from '@/components/language-switch';
 import { Logo } from '@/components/logo';
 import { NotificationsBell } from '@/components/notifications-bell';
 import { ROLE_LABELS } from '@/lib/labels';
 import type { UserRole } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
 interface NavItem {
   href: string;
@@ -39,17 +41,18 @@ interface NavItem {
   roles: UserRole[];
 }
 
-const NAV: NavItem[] = [
-  { href: '/dashboard', label: 'Диспетчерська', icon: IconLayoutDashboard, roles: ['admin', 'manager'] },
-  { href: '/orders', label: 'Замовлення', icon: IconPackage, roles: ['admin', 'manager', 'driver'] },
-  { href: '/trips', label: 'Рейси', icon: IconTruckDelivery, roles: ['admin', 'manager', 'driver'] },
-  { href: '/proofs', label: 'Фото ТТН', icon: IconPhotoCheck, roles: ['admin', 'manager'] },
-  { href: '/routes', label: 'Маршрути', icon: IconRoute, roles: ['admin', 'manager'] },
-  { href: '/reports', label: 'Звіти', icon: IconChartBar, roles: ['admin', 'manager'] },
-  { href: '/clients', label: 'Клієнти', icon: IconBuildingStore, roles: ['admin', 'manager'] },
-  { href: '/points', label: 'Точки доставки', icon: IconMapPin, roles: ['admin', 'manager'] },
-  { href: '/vehicles', label: 'Транспорт', icon: IconTruck, roles: ['admin', 'manager'] },
-  { href: '/drivers', label: 'Водії', icon: IconSteeringWheel, roles: ['admin', 'manager'] },
+// A function, so labels are translated into the current language at render
+const navItems = (): NavItem[] => [
+  { href: '/dashboard', label: t('Диспетчерська'), icon: IconLayoutDashboard, roles: ['admin', 'manager'] },
+  { href: '/orders', label: t('Замовлення'), icon: IconPackage, roles: ['admin', 'manager', 'driver'] },
+  { href: '/trips', label: t('Рейси'), icon: IconTruckDelivery, roles: ['admin', 'manager', 'driver'] },
+  { href: '/proofs', label: t('Фото ТТН'), icon: IconPhotoCheck, roles: ['admin', 'manager'] },
+  { href: '/routes', label: t('Маршрути'), icon: IconRoute, roles: ['admin', 'manager'] },
+  { href: '/reports', label: t('Звіти'), icon: IconChartBar, roles: ['admin', 'manager'] },
+  { href: '/clients', label: t('Клієнти'), icon: IconBuildingStore, roles: ['admin', 'manager'] },
+  { href: '/points', label: t('Точки доставки'), icon: IconMapPin, roles: ['admin', 'manager'] },
+  { href: '/vehicles', label: t('Транспорт'), icon: IconTruck, roles: ['admin', 'manager'] },
+  { href: '/drivers', label: t('Водії'), icon: IconSteeringWheel, roles: ['admin', 'manager'] },
 ];
 
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -76,7 +79,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     );
   }
 
-  const items = NAV.filter((item) => item.roles.includes(user.role));
+  const items = navItems().filter((item) => item.roles.includes(user.role));
 
   return (
     <AppShell
@@ -93,7 +96,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               size="lg"
               hiddenFrom="sm"
               onClick={toggle}
-              aria-label={opened ? 'Закрити меню' : 'Відкрити меню'}
+              aria-label={opened ? t('Закрити меню') : t('Відкрити меню')}
               aria-expanded={opened}
             >
               {opened ? <IconX size={22} stroke={1.8} /> : <IconMenu2 size={22} stroke={1.8} />}
@@ -103,6 +106,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             </Link>
           </Group>
           <Group gap="xs" wrap="nowrap">
+          <LanguageSwitch />
           <ColorSchemeToggle />
           <NotificationsBell />
           <Menu position="bottom-end" width={220}>
@@ -127,12 +131,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             </Menu.Target>
             <Menu.Dropdown>
               <Menu.Label>{user.email}</Menu.Label>
-              <Menu.Item component={Link} href="/profile" leftSection={<IconUserCircle size={16} />}>
-                Мій профіль
-              </Menu.Item>
-              <Menu.Item color="red" leftSection={<IconLogout size={16} />} onClick={logout}>
-                Вийти
-              </Menu.Item>
+              <Menu.Item component={Link} href="/profile" leftSection={<IconUserCircle size={16} />}>{t('Мій профіль')}</Menu.Item>
+              <Menu.Item color="red" leftSection={<IconLogout size={16} />} onClick={logout}>{t('Вийти')}</Menu.Item>
             </Menu.Dropdown>
           </Menu>
           </Group>
@@ -182,11 +182,11 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           })}
         </AppShell.Section>
         {/* Round toggle on the right edge of the panel, halfway down: always at hand, takes no menu space */}
-        <Tooltip label={compact ? 'Розгорнути меню' : 'Згорнути меню'} position="right" withArrow>
+        <Tooltip label={compact ? t('Розгорнути меню') : t('Згорнути меню')} position="right" withArrow>
           <ActionIcon
             visibleFrom="sm"
             onClick={() => setCollapsed((c) => !c)}
-            aria-label={compact ? 'Розгорнути меню' : 'Згорнути меню'}
+            aria-label={compact ? t('Розгорнути меню') : t('Згорнути меню')}
             aria-expanded={!compact}
             radius="xl"
             size={32}

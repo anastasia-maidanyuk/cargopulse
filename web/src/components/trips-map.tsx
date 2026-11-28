@@ -6,6 +6,7 @@ import { useEffect, useMemo } from 'react';
 import { CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import { formatTime } from '@/lib/labels';
 import type { OrderStatus } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
 export interface MapStop {
   id: string;
@@ -33,12 +34,14 @@ const STOP_COLORS: Partial<Record<OrderStatus, string>> = {
   cancelled: '#EF4444',
 };
 
-const depotIcon = L.divIcon({
-  className: '',
-  html: '<div style="width:30px;height:30px;border-radius:9px;background:#4F46E5;color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px;box-shadow:0 4px 12px rgba(79,70,229,.45);border:2px solid #fff">С</div>',
-  iconSize: [30, 30],
-  iconAnchor: [15, 15],
-});
+/** Depot marker with the first letter of "depot" in the current language. */
+const depotIcon = () =>
+  L.divIcon({
+    className: '',
+    html: `<div style="width:30px;height:30px;border-radius:9px;background:#4F46E5;color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px;box-shadow:0 4px 12px rgba(79,70,229,.45);border:2px solid #fff">${t('С')}</div>`,
+    iconSize: [30, 30],
+    iconAnchor: [15, 15],
+  });
 
 /**
  * Fits the view to all routes. The map container gets its final height only after the page lays out,
@@ -74,7 +77,7 @@ export default function TripsMap({
   onSelect: (id: string) => void;
 }) {
   const bounds = useMemo<LatLngBoundsExpression | null>(() => {
-    const all: [number, number][] = [[depot.latitude, depot.longitude], ...trips.flatMap((t) => t.line)];
+    const all: [number, number][] = [[depot.latitude, depot.longitude], ...trips.flatMap((trip) => trip.line)];
     return all.length > 1 ? (all as LatLngBoundsExpression) : null;
   }, [depot, trips]);
 
@@ -91,32 +94,32 @@ export default function TripsMap({
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       <FitBounds bounds={bounds} />
-      {trips.map((t) => {
-        const faded = selectedId !== null && selectedId !== t.id;
+      {trips.map((trip) => {
+        const faded = selectedId !== null && selectedId !== trip.id;
         return (
           <Polyline
-            key={t.id}
-            positions={t.line}
-            pathOptions={{ color: t.color, weight: selectedId === t.id ? 6 : 4, opacity: faded ? 0.25 : 0.9 }}
-            eventHandlers={{ click: () => onSelect(t.id) }}
+            key={trip.id}
+            positions={trip.line}
+            pathOptions={{ color: trip.color, weight: selectedId === trip.id ? 6 : 4, opacity: faded ? 0.25 : 0.9 }}
+            eventHandlers={{ click: () => onSelect(trip.id) }}
           >
-            <Tooltip sticky>{t.label}</Tooltip>
+            <Tooltip sticky>{trip.label}</Tooltip>
           </Polyline>
         );
       })}
-      {trips.flatMap((t) =>
-        t.stops.map((s, i) => (
+      {trips.flatMap((trip) =>
+        trip.stops.map((s, i) => (
           <CircleMarker
-            key={`${t.id}-${s.id}`}
+            key={`${trip.id}-${s.id}`}
             center={[s.latitude, s.longitude]}
-            radius={selectedId === t.id ? 9 : 7}
+            radius={selectedId === trip.id ? 9 : 7}
             pathOptions={{
               color: '#fff',
               weight: 2,
               fillColor: STOP_COLORS[s.status] ?? '#94A3B8',
-              fillOpacity: selectedId !== null && selectedId !== t.id ? 0.35 : 1,
+              fillOpacity: selectedId !== null && selectedId !== trip.id ? 0.35 : 1,
             }}
-            eventHandlers={{ click: () => onSelect(t.id) }}
+            eventHandlers={{ click: () => onSelect(trip.id) }}
           >
             <Tooltip>
               <b>
@@ -124,13 +127,13 @@ export default function TripsMap({
               </b>
               <br />
               {s.number}
-              {s.plannedArrivalAt ? ` · прибуття ≈ ${formatTime(s.plannedArrivalAt)}` : ''}
+              {s.plannedArrivalAt ? t(' · прибуття ≈ {plannedArrivalAt}', { plannedArrivalAt: formatTime(s.plannedArrivalAt) }) : ''}
             </Tooltip>
           </CircleMarker>
         ))
       )}
-      <Marker position={[depot.latitude, depot.longitude]} icon={depotIcon}>
-        <Tooltip>Склад</Tooltip>
+      <Marker position={[depot.latitude, depot.longitude]} icon={depotIcon()}>
+        <Tooltip>{t('Склад')}</Tooltip>
       </Marker>
     </MapContainer>
   );

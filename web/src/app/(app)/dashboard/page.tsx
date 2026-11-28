@@ -25,6 +25,7 @@ import type { MapTrip } from '@/components/trips-map';
 import { api } from '@/lib/api';
 import { formatDate, formatNumber, formatTime } from '@/lib/labels';
 import type { OrderStatus, TripDetails } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
 // Leaflet needs the browser, so the map is loaded only on the client
 const TripsMap = dynamic(() => import('@/components/trips-map'), {
@@ -88,8 +89,8 @@ function attentionItems(a: Dashboard['attention']): AttentionItem[] {
       key: `proof-${p.id}`,
       color: 'red',
       icon: <IconPhotoExclamation size={18} />,
-      title: `Фото ТТН ${p.orderNumber} потребує перевірки`,
-      text: p.issues?.join('; ') || 'Автоматична перевірка не підтвердила документ',
+      title: t('Фото ТТН {orderNumber} потребує перевірки', { orderNumber: p.orderNumber }),
+      text: p.issues?.join('; ') || t('Автоматична перевірка не підтвердила документ'),
       href: '/proofs',
     });
   }
@@ -98,7 +99,7 @@ function attentionItems(a: Dashboard['attention']): AttentionItem[] {
       key: `delay-${d.id}`,
       color: 'orange',
       icon: <IconClockExclamation size={18} />,
-      title: `Затримка ${d.number}`,
+      title: t('Затримка {number}', { number: d.number }),
       text: d.pointName,
       href: d.tripId ? `/trips/${d.tripId}` : '/orders',
     });
@@ -108,8 +109,8 @@ function attentionItems(a: Dashboard['attention']): AttentionItem[] {
       key: `over-${o.tripId}`,
       color: 'orange',
       icon: <IconWeight size={18} />,
-      title: `Перевантаження рейсу №${o.tripId}`,
-      text: `${o.routeName ?? 'Без маршруту'}: ${formatNumber(o.weightKg)} з ${formatNumber(o.capacityKg)} кг`,
+      title: t('Перевантаження рейсу №{tripId}', { tripId: o.tripId }),
+      text: t('{value0}: {weightKg} з {capacityKg} кг', { value0: o.routeName ?? t('Без маршруту'), weightKg: formatNumber(o.weightKg), capacityKg: formatNumber(o.capacityKg) }),
       href: `/trips/${o.tripId}`,
     });
   }
@@ -118,7 +119,7 @@ function attentionItems(a: Dashboard['attention']): AttentionItem[] {
       key: 'unassigned',
       color: 'indigo',
       icon: <IconMapPinOff size={18} />,
-      title: `${a.unassignedTomorrow.total} замовл. на завтра без маршруту`,
+      title: t('{total} замовл. на завтра без маршруту', { total: a.unassignedTomorrow.total }),
       text: a.unassignedTomorrow.items.map((u) => `${u.pointName} (${u.city})`).join(', '),
       href: '/routes',
     });
@@ -128,8 +129,8 @@ function attentionItems(a: Dashboard['attention']): AttentionItem[] {
       key: 'tomorrow',
       color: 'indigo',
       icon: <IconTruckDelivery size={18} />,
-      title: `Завтра ${a.newOrdersTomorrow} нових замовлень`,
-      text: 'Сформуйте рейси, щоб водії заздалегідь отримали документи',
+      title: t('Завтра {newOrdersTomorrow} нових замовлень', { newOrdersTomorrow: a.newOrdersTomorrow }),
+      text: t('Сформуйте рейси, щоб водії заздалегідь отримали документи'),
       href: '/trips',
     });
   }
@@ -156,13 +157,13 @@ export default function DashboardPage() {
 
   const k = data.kpis;
   const attention = attentionItems(data.attention);
-  const mapTrips: MapTrip[] = data.trips.map((t, i) => {
-    const stops = t.orders.filter((o, idx, all) => all.findIndex((x) => x.pointId === o.pointId) === idx);
+  const mapTrips: MapTrip[] = data.trips.map((trip, i) => {
+    const stops = trip.orders.filter((o, idx, all) => all.findIndex((x) => x.pointId === o.pointId) === idx);
     return {
-      id: t.id,
-      label: `№${t.id} · ${t.routeName ?? 'Без маршруту'}`,
+      id: trip.id,
+      label: `№${trip.id} · ${trip.routeName ?? t('Без маршруту')}`,
       color: ROUTE_COLORS[i % ROUTE_COLORS.length],
-      line: t.line,
+      line: trip.line,
       stops: stops.map((o) => ({ ...o, latitude: Number(o.latitude), longitude: Number(o.longitude) })),
     };
   });
@@ -170,41 +171,39 @@ export default function DashboardPage() {
   return (
     <Stack gap="lg">
       <PageHeader
-        title="Диспетчерська"
-        description={`Сьогодні ${formatDate(data.date)} · рейсів ${k.tripsToday}, у дорозі ${k.tripsInProgress}`}
+        title={t('Диспетчерська')}
+        description={t('Сьогодні {date} · рейсів {tripsToday}, у дорозі {tripsInProgress}', { date: formatDate(data.date), tripsToday: k.tripsToday, tripsInProgress: k.tripsInProgress })}
         actions={
-          <Button component={Link} href="/trips" leftSection={<IconTruckDelivery size={18} />}>
-            Рейси й формування
-          </Button>
+          <Button component={Link} href="/trips" leftSection={<IconTruckDelivery size={18} />}>{t('Рейси й формування')}</Button>
         }
       />
 
       <SimpleGrid cols={{ base: 1, xs: 2, lg: 4 }}>
         <StatCard
-          label="Доставлено сьогодні"
-          value={`${k.deliveredToday} з ${k.ordersToday}`}
-          hint="замовлень у сьогоднішніх рейсах"
+          label={t('Доставлено сьогодні')}
+          value={t('{deliveredToday} з {ordersToday}', { deliveredToday: k.deliveredToday, ordersToday: k.ordersToday })}
+          hint={t('замовлень у сьогоднішніх рейсах')}
           color="emerald"
           icon={<IconPackageExport size={22} stroke={1.7} />}
         />
         <StatCard
-          label="Рейсів сьогодні"
+          label={t('Рейсів сьогодні')}
           value={String(k.tripsToday)}
-          hint={`у дорозі ${k.tripsInProgress}`}
+          hint={t('у дорозі {tripsInProgress}', { tripsInProgress: k.tripsInProgress })}
           color="indigo"
           icon={<IconTruckDelivery size={22} stroke={1.7} />}
         />
         <StatCard
-          label="Пробіг сьогодні"
-          value={`${formatNumber(k.distanceTodayKm)} км`}
-          hint="за маршрутами дорогами"
+          label={t('Пробіг сьогодні')}
+          value={t('{distanceTodayKm} км', { distanceTodayKm: formatNumber(k.distanceTodayKm) })}
+          hint={t('за маршрутами дорогами')}
           color="amber"
           icon={<IconRoad size={22} stroke={1.7} />}
         />
         <StatCard
-          label="Вчасно за місяць"
+          label={t('Вчасно за місяць')}
           value={k.onTimeRateMonth == null ? '—' : `${formatNumber(k.onTimeRateMonth)} %`}
-          hint={k.avgLoadMonth == null ? 'без затримок' : `сер. завантаження ${formatNumber(k.avgLoadMonth)} %`}
+          hint={k.avgLoadMonth == null ? t('без затримок') : t('сер. завантаження {avgLoadMonth} %', { avgLoadMonth: formatNumber(k.avgLoadMonth) })}
           color="violet"
           icon={<IconRosetteDiscountCheck size={22} stroke={1.7} />}
         />
@@ -214,9 +213,7 @@ export default function DashboardPage() {
         <Stack gap="lg">
           <Paper p="md">
             <Group justify="space-between" mb="sm">
-              <Title order={2} fz="h5">
-                Потребує уваги
-              </Title>
+              <Title order={2} fz="h5">{t('Потребує уваги')}</Title>
               {attention.length > 0 && (
                 <Badge color="orange" variant="light">
                   {attention.length}
@@ -229,12 +226,8 @@ export default function DashboardPage() {
                   <IconCircleCheck size={20} />
                 </ThemeIcon>
                 <div>
-                  <Text fw={600} fz="sm">
-                    Усе під контролем
-                  </Text>
-                  <Text fz="xs" c="dimmed">
-                    Немає затримок, перевантажень і фото на перевірці
-                  </Text>
+                  <Text fw={600} fz="sm">{t('Усе під контролем')}</Text>
+                  <Text fz="xs" c="dimmed">{t('Немає затримок, перевантажень і фото на перевірці')}</Text>
                 </div>
               </Group>
             ) : (
@@ -270,34 +263,28 @@ export default function DashboardPage() {
 
           <Paper p="md">
             <Group justify="space-between" mb="sm">
-              <Title order={2} fz="h5">
-                Рейси сьогодні
-              </Title>
+              <Title order={2} fz="h5">{t('Рейси сьогодні')}</Title>
               <Badge color="indigo" variant="light">
                 {data.trips.length}
               </Badge>
             </Group>
             {data.trips.length === 0 ? (
               <Stack gap="xs" align="flex-start" py="xs">
-                <Text fz="sm" c="dimmed">
-                  На сьогодні рейсів немає.
-                </Text>
-                <Button component={Link} href="/trips" variant="light" size="xs">
-                  Сформувати рейси
-                </Button>
+                <Text fz="sm" c="dimmed">{t('На сьогодні рейсів немає.')}</Text>
+                <Button component={Link} href="/trips" variant="light" size="xs">{t('Сформувати рейси')}</Button>
               </Stack>
             ) : (
               <ScrollArea.Autosize mah={380} offsetScrollbars>
                 <Stack gap={6}>
-                  {data.trips.map((t, i) => {
-                    const done = t.orders.filter((o) => o.status === 'delivered').length;
+                  {data.trips.map((trip, i) => {
+                    const done = trip.orders.filter((o) => o.status === 'delivered').length;
                     const color = ROUTE_COLORS[i % ROUTE_COLORS.length];
-                    const active = selected === t.id;
+                    const active = selected === trip.id;
                     return (
                       <UnstyledButton
-                        key={t.id}
-                        onClick={() => setSelected(active ? null : t.id)}
-                        onDoubleClick={() => router.push(`/trips/${t.id}`)}
+                        key={trip.id}
+                        onClick={() => setSelected(active ? null : trip.id)}
+                        onDoubleClick={() => router.push(`/trips/${trip.id}`)}
                         p={10}
                         style={{
                           borderRadius: 12,
@@ -307,20 +294,20 @@ export default function DashboardPage() {
                       >
                         <Group justify="space-between" wrap="nowrap" mb={4}>
                           <Text fw={700} fz="sm">
-                            №{t.id} · {t.routeName ?? 'Без маршруту'}
+                            №{trip.id} · {trip.routeName ?? t('Без маршруту')}
                           </Text>
-                          <TripStatusBadge status={t.status} />
+                          <TripStatusBadge status={trip.status} />
                         </Group>
                         <Group justify="space-between" wrap="nowrap" mb={6}>
                           <Text fz="xs" c="dimmed">
-                            {t.driverName ?? '—'} · {t.vehicleModel ?? '—'}
+                            {trip.driverName ?? '—'} · {trip.vehicleModel ?? '—'}
                           </Text>
                           <Text fz="xs" c="dimmed">
-                            {formatNumber(t.distanceKm)} км{t.plannedReturnAt ? ` · ≈ ${formatTime(t.plannedReturnAt)}` : ''}
+                            {formatNumber(trip.distanceKm)}{' '}{t('км')}{trip.plannedReturnAt ? ` · ≈ ${formatTime(trip.plannedReturnAt)}` : ''}
                           </Text>
                         </Group>
                         <Group gap={4} wrap="nowrap">
-                          {t.orders.map((o) => (
+                          {trip.orders.map((o) => (
                             <Box
                               key={o.id}
                               h={6}
@@ -334,12 +321,9 @@ export default function DashboardPage() {
                           ))}
                         </Group>
                         <Group justify="space-between" mt={6}>
-                          <Text fz="xs" c="dimmed">
-                            Доставлено {done} з {t.orders.length}
+                          <Text fz="xs" c="dimmed">{t('Доставлено')}{' '}{done}{' '}{t('з')}{' '}{trip.orders.length}
                           </Text>
-                          <Text component={Link} href={`/trips/${t.id}`} fz="xs" c="var(--cp-accent-text)" fw={600}>
-                            Відкрити рейс →
-                          </Text>
+                          <Text component={Link} href={`/trips/${trip.id}`} fz="xs" c="var(--cp-accent-text)" fw={600}>{t('Відкрити рейс →')}</Text>
                         </Group>
                       </UnstyledButton>
                     );
@@ -362,17 +346,17 @@ export default function DashboardPage() {
               style={{ zIndex: 500, fontSize: 12 }}
             >
               <Group gap="md">
-                <Legend color="#10B981" label="доставлено" />
-                <Legend color="#6366F1" label="в дорозі" />
-                <Legend color="#F59E0B" label="затримка" />
-                <Legend color="#94A3B8" label="заплановано" />
+                <Legend color="#10B981" label={t('доставлено')} />
+                <Legend color="#6366F1" label={t('в дорозі')} />
+                <Legend color="#F59E0B" label={t('затримка')} />
+                <Legend color="#94A3B8" label={t('заплановано')} />
               </Group>
             </Paper>
-            {data.trips.some((t) => t.lineSource === 'haversine') && (
+            {data.trips.some((trip) => trip.lineSource === 'haversine') && (
               <Paper pos="absolute" bottom={12} left={12} px="sm" py={6} style={{ zIndex: 500 }}>
                 <Group gap={6}>
                   <IconAlertTriangle size={14} color="var(--mantine-color-orange-6)" />
-                  <Text fz="xs">Сервіс маршрутів недоступний: частину ліній показано по прямій</Text>
+                  <Text fz="xs">{t('Сервіс маршрутів недоступний: частину ліній показано по прямій')}</Text>
                 </Group>
               </Paper>
             )}

@@ -14,6 +14,7 @@ import { useCrud } from '@/hooks/use-crud';
 import { usePagedList } from '@/hooks/use-paged-list';
 import { notifyError, notifySuccess } from '@/lib/notify';
 import type { DeliveryPoint } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
 type Editing = DeliveryPoint | 'new' | null;
 
@@ -28,7 +29,7 @@ export default function PointsPage() {
   const columns: Column<DeliveryPoint>[] = [
     {
       key: 'name',
-      title: 'Точка',
+      title: t('Точка'),
       render: (p) => (
         <div>
           <Text fw={500}>{p.name}</Text>
@@ -38,11 +39,11 @@ export default function PointsPage() {
         </div>
       ),
     },
-    { key: 'city', title: 'Місто', render: (p) => p.city },
-    { key: 'address', title: 'Адреса', render: (p) => p.address },
+    { key: 'city', title: t('Місто'), render: (p) => p.city },
+    { key: 'address', title: t('Адреса'), render: (p) => p.address },
     {
       key: 'coords',
-      title: 'Координати',
+      title: t('Координати'),
       render: (p) => (
         <Anchor href={mapLink(p)} target="_blank" fz="sm" onClick={(e) => e.stopPropagation()}>
           {p.latitude.toFixed(4)}, {p.longitude.toFixed(4)}
@@ -51,14 +52,14 @@ export default function PointsPage() {
     },
     {
       key: 'route',
-      title: 'Маршрут',
+      title: t('Маршрут'),
       render: (p) =>
         p.routeName ? (
           <Badge color="indigo">
             {p.routeName} · №{p.position}
           </Badge>
         ) : (
-          <Badge color="gray">не призначено</Badge>
+          <Badge color="gray">{t('не призначено')}</Badge>
         ),
     },
     {
@@ -69,9 +70,9 @@ export default function PointsPage() {
         <RowActions
           onEdit={() => setEditing(p)}
           onDelete={() =>
-            remove.mutate(p.id, { onSuccess: () => notifySuccess('Точку видалено'), onError: (e) => notifyError(e) })
+            remove.mutate(p.id, { onSuccess: () => notifySuccess(t('Точку видалено')), onError: (e) => notifyError(e) })
           }
-          deleteTitle={`Видалити точку «${p.name}»?`}
+          deleteTitle={t('Видалити точку «{name}»?', { name: p.name })}
         />
       ),
     },
@@ -80,17 +81,15 @@ export default function PointsPage() {
   return (
     <>
       <PageHeader
-        title="Точки доставки"
-        description="Адреси клієнтів, куди доставляються вантажі"
+        title={t('Точки доставки')}
+        description={t('Адреси клієнтів, куди доставляються вантажі')}
         actions={
-          <Button leftSection={<IconPlus size={18} />} onClick={() => setEditing('new')}>
-            Додати точку
-          </Button>
+          <Button leftSection={<IconPlus size={18} />} onClick={() => setEditing('new')}>{t('Додати точку')}</Button>
         }
       />
       <Group mb="md" align="flex-end">
-        <SearchInput value={list.search} onChange={list.setSearch} placeholder="Назва, місто або адреса" />
-        <ClientSelect value={clientId} onChange={setClientId} clearable placeholder="Усі клієнти" w={{ base: '100%', sm: 260 }} />
+        <SearchInput value={list.search} onChange={list.setSearch} placeholder={t('Назва, місто або адреса')} />
+        <ClientSelect value={clientId} onChange={setClientId} clearable placeholder={t('Усі клієнти')} w={{ base: '100%', sm: 260 }} />
       </Group>
       <DataTable
         columns={columns}
@@ -101,12 +100,12 @@ export default function PointsPage() {
         pageSize={list.pageSize}
         onPageChange={list.setPage}
         onRowClick={setEditing}
-        emptyText="Точок доставки не знайдено"
+        emptyText={t('Точок доставки не знайдено')}
       />
       <Modal
         opened={editing !== null}
         onClose={() => setEditing(null)}
-        title={editing && editing !== 'new' ? 'Редагування точки' : 'Нова точка доставки'}
+        title={editing && editing !== 'new' ? t('Редагування точки') : t('Нова точка доставки')}
         size="lg"
       >
         {editing && (
@@ -134,19 +133,19 @@ function PointForm({ point, defaultClientId, onDone }: { point: DeliveryPoint | 
       longitude: point?.longitude ?? ('' as number | ''),
     },
     validate: {
-      clientId: (v) => (v ? null : 'Оберіть клієнта'),
-      name: (v) => (v.trim().length >= 2 ? null : 'Мінімум 2 символи'),
-      city: (v) => (v.trim().length >= 2 ? null : 'Вкажіть місто'),
-      address: (v) => (v.trim().length >= 3 ? null : 'Вкажіть адресу'),
-      latitude: (v) => (v !== '' && v >= -90 && v <= 90 ? null : 'Від −90 до 90'),
-      longitude: (v) => (v !== '' && v >= -180 && v <= 180 ? null : 'Від −180 до 180'),
+      clientId: (v) => (v ? null : t('Оберіть клієнта')),
+      name: (v) => (v.trim().length >= 2 ? null : t('Мінімум 2 символи')),
+      city: (v) => (v.trim().length >= 2 ? null : t('Вкажіть місто')),
+      address: (v) => (v.trim().length >= 3 ? null : t('Вкажіть адресу')),
+      latitude: (v) => (v !== '' && v >= -90 && v <= 90 ? null : t('Від −90 до 90')),
+      longitude: (v) => (v !== '' && v >= -180 && v <= 180 ? null : t('Від −180 до 180')),
     },
   });
 
   const submit = form.onSubmit((values) => {
     const options = {
       onSuccess: () => {
-        notifySuccess(point ? 'Зміни збережено' : 'Точку додано');
+        notifySuccess(point ? t('Зміни збережено') : t('Точку додано'));
         onDone();
       },
       onError: (e: unknown) => notifyError(e, form),
@@ -158,17 +157,15 @@ function PointForm({ point, defaultClientId, onDone }: { point: DeliveryPoint | 
   return (
     <form onSubmit={submit} noValidate>
       <Stack>
-        <ClientSelect label="Клієнт" withAsterisk {...form.getInputProps('clientId')} />
-        <TextInput label="Назва точки" placeholder="Магазин на Оболоні" withAsterisk {...form.getInputProps('name')} />
+        <ClientSelect label={t('Клієнт')} withAsterisk {...form.getInputProps('clientId')} />
+        <TextInput label={t('Назва точки')} placeholder={t('Магазин на Оболоні')} withAsterisk {...form.getInputProps('name')} />
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
-          <TextInput label="Місто" withAsterisk {...form.getInputProps('city')} />
-          <TextInput label="Адреса" withAsterisk {...form.getInputProps('address')} />
-          <NumberInput label="Широта" decimalScale={6} hideControls withAsterisk {...form.getInputProps('latitude')} />
-          <NumberInput label="Довгота" decimalScale={6} hideControls withAsterisk {...form.getInputProps('longitude')} />
+          <TextInput label={t('Місто')} withAsterisk {...form.getInputProps('city')} />
+          <TextInput label={t('Адреса')} withAsterisk {...form.getInputProps('address')} />
+          <NumberInput label={t('Широта')} decimalScale={6} hideControls withAsterisk {...form.getInputProps('latitude')} />
+          <NumberInput label={t('Довгота')} decimalScale={6} hideControls withAsterisk {...form.getInputProps('longitude')} />
         </SimpleGrid>
-        <Text fz="xs" c="dimmed">
-          Координати можна скопіювати з Google Maps: правий клік на місці → перший рядок меню.
-        </Text>
+        <Text fz="xs" c="dimmed">{t('Координати можна скопіювати з Google Maps: правий клік на місці → перший рядок меню.')}</Text>
         <FormButtons onCancel={onDone} loading={create.isPending || update.isPending} />
       </Stack>
     </form>

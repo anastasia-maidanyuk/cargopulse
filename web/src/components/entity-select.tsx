@@ -4,6 +4,7 @@ import { Select, type SelectProps } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { api, type Page } from '@/lib/api';
 import type { Client, DeliveryPoint, Driver, Vehicle } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
 interface EntitySelectProps<T> extends Omit<SelectProps, 'data'> {
   resource: string;
@@ -22,8 +23,8 @@ export function EntitySelect<T>({ resource, query = {}, toOption, enabled = true
   return (
     <Select
       searchable
-      nothingFoundMessage="Нічого не знайдено"
-      placeholder={isLoading && enabled ? 'Завантаження…' : placeholder}
+      nothingFoundMessage={t('Нічого не знайдено')}
+      placeholder={isLoading && enabled ? t('Завантаження…') : placeholder}
       data={data?.items.map(toOption) ?? []}
       {...props}
     />
@@ -33,7 +34,7 @@ export function EntitySelect<T>({ resource, query = {}, toOption, enabled = true
 type Props = Omit<SelectProps, 'data'>;
 
 export const ClientSelect = (props: Props) => (
-  <EntitySelect<Client> resource="clients" toOption={(c) => ({ value: c.id, label: c.name })} placeholder="Оберіть клієнта" {...props} />
+  <EntitySelect<Client> resource="clients" toOption={(c) => ({ value: c.id, label: c.name })} placeholder={t('Оберіть клієнта')} {...props} />
 );
 
 export const PointSelect = ({ clientId, ...props }: Props & { clientId: string | null }) => (
@@ -42,7 +43,7 @@ export const PointSelect = ({ clientId, ...props }: Props & { clientId: string |
     query={{ clientId }}
     enabled={!!clientId}
     toOption={(p) => ({ value: p.id, label: `${p.name} — ${p.city}, ${p.address}` })}
-    placeholder={clientId ? 'Оберіть точку' : 'Спочатку оберіть клієнта'}
+    placeholder={clientId ? t('Оберіть точку') : t('Спочатку оберіть клієнта')}
     disabled={!clientId}
     {...props}
   />
@@ -53,7 +54,7 @@ export const DriverSelect = (props: Props) => (
     resource="users"
     query={{ role: 'driver', isActive: true }}
     toOption={(d) => ({ value: d.id, label: `${d.lastName} ${d.firstName}` })}
-    placeholder="Оберіть водія"
+    placeholder={t('Оберіть водія')}
     {...props}
   />
 );
@@ -62,7 +63,7 @@ export const VehicleSelect = (props: Props) => (
   <EntitySelect<Vehicle>
     resource="vehicles"
     toOption={(v) => ({ value: v.id, label: `${v.model} · ${v.licensePlate}` })}
-    placeholder="Оберіть транспорт"
+    placeholder={t('Оберіть транспорт')}
     {...props}
   />
 );

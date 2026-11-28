@@ -18,6 +18,7 @@ import { api } from '@/lib/api';
 import { formatDate, formatDateTime, formatNumber, toOptions, TRIP_STATUS } from '@/lib/labels';
 import { notifyError } from '@/lib/notify';
 import type { GenerateTripsResult, Trip } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
 const toIso = (d: string | Date | null) => (d ? dayjs(d).format('YYYY-MM-DD') : undefined);
 
@@ -31,42 +32,40 @@ export default function TripsPage() {
   const [generating, setGenerating] = useState(false);
 
   const columns: Column<Trip>[] = [
-    { key: 'id', title: 'Рейс', render: (t) => <Text fw={600}>№{t.id}</Text> },
-    { key: 'departure', title: 'Виїзд', render: (t) => formatDateTime(t.departureAt) },
-    { key: 'route', title: 'Маршрут', render: (t) => t.routeName ?? '—' },
-    ...(isManager ? [{ key: 'driver', title: 'Водій', render: (t: Trip) => t.driverName ?? '—' }] : []),
+    { key: 'id', title: t('Рейс'), render: (trip) => <Text fw={600}>№{trip.id}</Text> },
+    { key: 'departure', title: t('Виїзд'), render: (trip) => formatDateTime(trip.departureAt) },
+    { key: 'route', title: t('Маршрут'), render: (trip) => trip.routeName ?? '—' },
+    ...(isManager ? [{ key: 'driver', title: t('Водій'), render: (trip: Trip) => trip.driverName ?? '—' }] : []),
     {
       key: 'vehicle',
-      title: 'Транспорт',
-      render: (t) => (t.vehicleModel ? `${t.vehicleModel} · ${t.licensePlate}` : '—'),
+      title: t('Транспорт|одиниця'),
+      render: (trip) => (trip.vehicleModel ? `${trip.vehicleModel} · ${trip.licensePlate}` : '—'),
     },
-    { key: 'orders', title: 'Зупинок', align: 'center', render: (t) => t.ordersCount },
-    { key: 'load', title: 'Завантаження', render: (t) => <LoadBar weight={t.totalWeightKg} capacity={t.capacityKg} /> },
-    { key: 'distance', title: 'Км', align: 'right', render: (t) => formatNumber(t.distanceKm) },
-    { key: 'status', title: 'Статус', render: (t) => <TripStatusBadge status={t.status} /> },
+    { key: 'orders', title: t('Зупинок'), align: 'center', render: (trip) => trip.ordersCount },
+    { key: 'load', title: t('Завантаження'), render: (trip) => <LoadBar weight={trip.totalWeightKg} capacity={trip.capacityKg} /> },
+    { key: 'distance', title: t('Км'), align: 'right', render: (trip) => formatNumber(trip.distanceKm) },
+    { key: 'status', title: t('Статус'), render: (trip) => <TripStatusBadge status={trip.status} /> },
   ];
 
   return (
     <>
       <PageHeader
-        title={isManager ? 'Рейси' : 'Мої рейси'}
-        description={isManager ? 'Рейси формуються з нових замовлень за постійними маршрутами' : 'Рейси, призначені вам'}
+        title={isManager ? t('Рейси') : t('Мої рейси')}
+        description={isManager ? t('Рейси формуються з нових замовлень за постійними маршрутами') : t('Рейси, призначені вам')}
         actions={
           isManager && (
-            <Button leftSection={<IconRoute size={18} />} onClick={() => setGenerating(true)}>
-              Сформувати рейси
-            </Button>
+            <Button leftSection={<IconRoute size={18} />} onClick={() => setGenerating(true)}>{t('Сформувати рейси')}</Button>
           )
         }
       />
       <Group mb="md" align="flex-end">
-        {isManager && <SearchInput value={list.search} onChange={list.setSearch} placeholder="Маршрут, водій або номер авто" />}
-        <Select data={toOptions(TRIP_STATUS)} value={status} onChange={setStatus} clearable placeholder="Усі статуси" w={{ base: '100%', sm: 170 }} />
+        {isManager && <SearchInput value={list.search} onChange={list.setSearch} placeholder={t('Маршрут, водій або номер авто')} />}
+        <Select data={toOptions(TRIP_STATUS)} value={status} onChange={setStatus} clearable placeholder={t('Усі статуси')} w={{ base: '100%', sm: 170 }} />
         <DatePickerInput
           type="range"
           value={range}
           onChange={(v) => setRange(v as [string | null, string | null])}
-          placeholder="Період"
+          placeholder={t('Період')}
           valueFormat="DD.MM.YYYY"
           clearable
           w={{ base: '100%', sm: 240 }}
@@ -80,10 +79,10 @@ export default function TripsPage() {
         page={list.page}
         pageSize={list.pageSize}
         onPageChange={list.setPage}
-        onRowClick={(t) => router.push(`/trips/${t.id}`)}
-        emptyText="Рейсів не знайдено"
+        onRowClick={(trip) => router.push(`/trips/${trip.id}`)}
+        emptyText={t('Рейсів не знайдено')}
       />
-      <Modal opened={generating} onClose={() => setGenerating(false)} title="Формування рейсів" size="md">
+      <Modal opened={generating} onClose={() => setGenerating(false)} title={t('Формування рейсів')} size="md">
         {generating && <GenerateTrips onOpenTrip={(id) => router.push(`/trips/${id}`)} />}
       </Modal>
     </>
@@ -107,42 +106,34 @@ function GenerateTrips({ onOpenTrip }: { onOpenTrip: (id: string) => void }) {
 
   return (
     <Stack>
-      <Text fz="sm" c="dimmed">
-        Нові замовлення на обрану дату будуть згруповані за постійними маршрутами. Якщо рейс на цю дату вже існує, замовлення
-        додадуться до нього.
-      </Text>
+      <Text fz="sm" c="dimmed">{t('Нові замовлення на обрану дату будуть згруповані за постійними маршрутами. Якщо рейс на цю дату вже існує, замовлення додадуться до нього.')}</Text>
       <Group grow>
-        <DateInput label="Дата доставки" valueFormat="DD.MM.YYYY" value={date} onChange={setDate} />
-        <TimeInput label="Час виїзду" value={time} onChange={(e) => setTime(e.currentTarget.value)} />
+        <DateInput label={t('Дата доставки')} valueFormat="DD.MM.YYYY" value={date} onChange={setDate} />
+        <TimeInput label={t('Час виїзду')} value={time} onChange={(e) => setTime(e.currentTarget.value)} />
       </Group>
-      <Button onClick={() => generate.mutate()} loading={generate.isPending} disabled={!date || !time}>
-        Сформувати
-      </Button>
+      <Button onClick={() => generate.mutate()} loading={generate.isPending} disabled={!date || !time}>{t('Сформувати')}</Button>
 
       {result && (
         <Stack gap="xs">
           {result.trips.length === 0 ? (
-            <Alert color="gray">На {formatDate(result.date)} немає нових замовлень для розподілу.</Alert>
+            <Alert color="gray">{t('На {date} немає нових замовлень для розподілу.', { date: formatDate(result.date) })}</Alert>
           ) : (
-            <Alert color="green" title={`Розподілено замовлень: ${result.trips.reduce((s, t) => s + t.ordersAdded, 0)}`}>
+            <Alert color="green" title={t('Розподілено замовлень: {count}', { count: result.trips.reduce((s, trip) => s + trip.ordersAdded, 0) })}>
               <List size="sm" spacing={4}>
-                {result.trips.map((t) => (
-                  <List.Item key={t.tripId}>
+                {result.trips.map((trip) => (
+                  <List.Item key={trip.tripId}>
                     <Text
                       span
                       fz="sm"
                       c="indigo"
                       style={{ cursor: 'pointer', textDecoration: 'underline' }}
-                      onClick={() => onOpenTrip(t.tripId)}
+                      onClick={() => onOpenTrip(trip.tripId)}
                     >
-                      {t.routeName}
+                      {trip.routeName}
                     </Text>{' '}
-                    — {t.created ? 'новий рейс' : 'доповнено рейс'} №{t.tripId}: +{t.ordersAdded} зам., {formatNumber(t.distanceKm)} км
-                    {t.overloaded && (
+                    — {trip.created ? t('новий рейс') : t('доповнено рейс')} №{trip.tripId}: +{trip.ordersAdded}{' '}{t('зам.,')}{' '}{formatNumber(trip.distanceKm)}{' '}{t('км')}{trip.overloaded && (
                       <Text span c="red" fz="sm" fw={600}>
-                        {' '}
-                        · перевантаження ({formatNumber(t.totalWeightKg)} кг)
-                      </Text>
+                        {' '}{t('· перевантаження (')}{formatNumber(trip.totalWeightKg)}{' '}{t('кг)')}</Text>
                     )}
                   </List.Item>
                 ))}
@@ -150,13 +141,10 @@ function GenerateTrips({ onOpenTrip }: { onOpenTrip: (id: string) => void }) {
             </Alert>
           )}
           {result.unassignedOrders > 0 && (
-            <Alert color="orange" icon={<IconAlertTriangle size={18} />}>
-              Замовлень без маршруту: {result.unassignedOrders}. Додайте їхні точки доставки до маршрутів.
-            </Alert>
+            <Alert color="orange" icon={<IconAlertTriangle size={18} />}>{t('Замовлень без маршруту:')}{' '}{result.unassignedOrders}{t('. Додайте їхні точки доставки до маршрутів.')}</Alert>
           )}
           {result.skippedRoutes.length > 0 && (
-            <Alert color="orange" icon={<IconAlertTriangle size={18} />}>
-              Пропущено маршрути без водія або транспорту: {result.skippedRoutes.join(', ')}.
+            <Alert color="orange" icon={<IconAlertTriangle size={18} />}>{t('Пропущено маршрути без водія або транспорту:')}{' '}{result.skippedRoutes.join(', ')}.
             </Alert>
           )}
         </Stack>

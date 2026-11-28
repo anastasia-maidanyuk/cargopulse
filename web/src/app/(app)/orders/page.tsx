@@ -36,6 +36,7 @@ import { api } from '@/lib/api';
 import { formatDate, formatDateTime, formatNumber, ORDER_STATUS, toOptions } from '@/lib/labels';
 import { notifyError, notifySuccess } from '@/lib/notify';
 import type { Order, OrderDetails, OrderStatus } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
 const toIso = (d: string | Date | null) => (d ? dayjs(d).format('YYYY-MM-DD') : undefined);
 
@@ -52,7 +53,7 @@ export default function OrdersPage() {
   const columns: Column<Order>[] = [
     {
       key: 'number',
-      title: 'Номер',
+      title: t('Номер'),
       render: (o) => (
         <Text fw={600} ff="monospace" style={{ whiteSpace: 'nowrap' }}>
           {o.number}
@@ -61,7 +62,7 @@ export default function OrdersPage() {
     },
     {
       key: 'client',
-      title: 'Клієнт і точка',
+      title: t('Клієнт і точка'),
       render: (o) => (
         <div>
           <Text fw={500}>{o.clientName}</Text>
@@ -71,19 +72,18 @@ export default function OrdersPage() {
         </div>
       ),
     },
-    { key: 'date', title: 'Дата доставки', render: (o) => formatDate(o.plannedDate) },
+    { key: 'date', title: t('Дата доставки'), render: (o) => formatDate(o.plannedDate) },
     {
       key: 'cargo',
-      title: 'Вантаж',
+      title: t('Вантаж'),
       render: (o) => (
         <Text fz="sm">
-          {formatNumber(o.weightKg)} кг · {formatNumber(o.volumeM3)} м³ · {o.places} місц.
-        </Text>
+          {formatNumber(o.weightKg)}{' '}{t('кг ·')}{' '}{formatNumber(o.volumeM3)}{' '}{t('м³ ·')}{' '}{o.places}{' '}{t('місц.')}</Text>
       ),
     },
     {
       key: 'trip',
-      title: 'Рейс',
+      title: t('Рейс'),
       render: (o) =>
         o.tripId ? (
           <Anchor component={Link} href={`/trips/${o.tripId}`} onClick={(e) => e.stopPropagation()} fz="sm">
@@ -95,33 +95,31 @@ export default function OrdersPage() {
           </Text>
         ),
     },
-    { key: 'status', title: 'Статус', render: (o) => <OrderStatusBadge status={o.status} /> },
+    { key: 'status', title: t('Статус'), render: (o) => <OrderStatusBadge status={o.status} /> },
   ];
 
   return (
     <>
       <PageHeader
-        title="Замовлення"
-        description="Замовлення на доставку та їхній статус"
+        title={t('Замовлення')}
+        description={t('Замовлення на доставку та їхній статус')}
         actions={
           isManager && (
-            <Button leftSection={<IconPlus size={18} />} onClick={() => setCreating(true)}>
-              Нове замовлення
-            </Button>
+            <Button leftSection={<IconPlus size={18} />} onClick={() => setCreating(true)}>{t('Нове замовлення')}</Button>
           )
         }
       />
       <Group mb="md" align="flex-end">
-        <SearchInput value={list.search} onChange={list.setSearch} placeholder="Номер, клієнт або адреса" />
-        <Select data={toOptions(ORDER_STATUS)} value={status} onChange={setStatus} clearable placeholder="Усі статуси" w={{ base: '100%', sm: 170 }} />
+        <SearchInput value={list.search} onChange={list.setSearch} placeholder={t('Номер, клієнт або адреса')} />
+        <Select data={toOptions(ORDER_STATUS)} value={status} onChange={setStatus} clearable placeholder={t('Усі статуси')} w={{ base: '100%', sm: 170 }} />
         {isManager && (
-          <ClientSelect value={clientId} onChange={setClientId} clearable placeholder="Усі клієнти" w={{ base: '100%', sm: 220 }} />
+          <ClientSelect value={clientId} onChange={setClientId} clearable placeholder={t('Усі клієнти')} w={{ base: '100%', sm: 220 }} />
         )}
         <DatePickerInput
           type="range"
           value={range}
           onChange={(v) => setRange(v as [string | null, string | null])}
-          placeholder="Період доставки"
+          placeholder={t('Період доставки')}
           valueFormat="DD.MM.YYYY"
           clearable
           w={{ base: '100%', sm: 240 }}
@@ -136,12 +134,12 @@ export default function OrdersPage() {
         pageSize={list.pageSize}
         onPageChange={list.setPage}
         onRowClick={(o) => setOpenedId(o.id)}
-        emptyText="Замовлень не знайдено"
+        emptyText={t('Замовлень не знайдено')}
       />
-      <Modal opened={creating} onClose={() => setCreating(false)} title="Нове замовлення" size="lg">
+      <Modal opened={creating} onClose={() => setCreating(false)} title={t('Нове замовлення')} size="lg">
         {creating && <OrderForm order={null} onDone={() => setCreating(false)} />}
       </Modal>
-      <Drawer opened={openedId !== null} onClose={() => setOpenedId(null)} position="right" size="md" title="Замовлення">
+      <Drawer opened={openedId !== null} onClose={() => setOpenedId(null)} position="right" size="md" title={t('Замовлення')}>
         {openedId && <OrderDrawer id={openedId} isManager={isManager} onClose={() => setOpenedId(null)} />}
       </Drawer>
     </>
@@ -162,12 +160,12 @@ function OrderForm({ order, onDone }: { order: OrderDetails | null; onDone: () =
       comment: order?.comment ?? '',
     },
     validate: {
-      clientId: (v) => (v ? null : 'Оберіть клієнта'),
-      pointId: (v) => (v ? null : 'Оберіть точку доставки'),
-      plannedDate: (v) => (v ? null : 'Вкажіть дату'),
-      weightKg: (v) => (v !== '' && v > 0 ? null : 'Вкажіть вагу'),
-      volumeM3: (v) => (v !== '' && v > 0 ? null : "Вкажіть об'єм"),
-      places: (v) => (v >= 1 ? null : 'Мінімум 1'),
+      clientId: (v) => (v ? null : t('Оберіть клієнта')),
+      pointId: (v) => (v ? null : t('Оберіть точку доставки')),
+      plannedDate: (v) => (v ? null : t('Вкажіть дату')),
+      weightKg: (v) => (v !== '' && v > 0 ? null : t('Вкажіть вагу')),
+      volumeM3: (v) => (v !== '' && v > 0 ? null : t('Вкажіть об\'єм')),
+      places: (v) => (v >= 1 ? null : t('Мінімум 1')),
     },
     onValuesChange: (values, previous) => {
       if (values.clientId !== previous.clientId) form.setFieldValue('pointId', '');
@@ -178,7 +176,7 @@ function OrderForm({ order, onDone }: { order: OrderDetails | null; onDone: () =
     const body = { ...v, comment: v.comment || null };
     const options = {
       onSuccess: () => {
-        notifySuccess(order ? 'Зміни збережено' : 'Замовлення створено');
+        notifySuccess(order ? t('Зміни збережено') : t('Замовлення створено'));
         queryClient.invalidateQueries({ queryKey: ['orders'] });
         onDone();
       },
@@ -191,15 +189,15 @@ function OrderForm({ order, onDone }: { order: OrderDetails | null; onDone: () =
   return (
     <form onSubmit={submit} noValidate>
       <Stack>
-        <ClientSelect label="Клієнт" withAsterisk {...form.getInputProps('clientId')} />
-        <PointSelect label="Точка доставки" withAsterisk clientId={form.values.clientId || null} {...form.getInputProps('pointId')} />
+        <ClientSelect label={t('Клієнт')} withAsterisk {...form.getInputProps('clientId')} />
+        <PointSelect label={t('Точка доставки')} withAsterisk clientId={form.values.clientId || null} {...form.getInputProps('pointId')} />
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
-          <DateInput label="Дата доставки" valueFormat="DD.MM.YYYY" minDate={dayjs().format('YYYY-MM-DD')} withAsterisk {...form.getInputProps('plannedDate')} />
-          <NumberInput label="Кількість місць" min={1} {...form.getInputProps('places')} />
-          <NumberInput label="Вага, кг" min={0.1} decimalScale={2} thousandSeparator=" " withAsterisk {...form.getInputProps('weightKg')} />
-          <NumberInput label="Об'єм, м³" min={0.01} decimalScale={2} withAsterisk {...form.getInputProps('volumeM3')} />
+          <DateInput label={t('Дата доставки')} valueFormat="DD.MM.YYYY" minDate={dayjs().format('YYYY-MM-DD')} withAsterisk {...form.getInputProps('plannedDate')} />
+          <NumberInput label={t('Кількість місць')} min={1} {...form.getInputProps('places')} />
+          <NumberInput label={t('Вага, кг')} min={0.1} decimalScale={2} thousandSeparator=" " withAsterisk {...form.getInputProps('weightKg')} />
+          <NumberInput label={t('Об\'єм, м³')} min={0.01} decimalScale={2} withAsterisk {...form.getInputProps('volumeM3')} />
         </SimpleGrid>
-        <Textarea label="Коментар" autosize minRows={2} maxLength={1000} {...form.getInputProps('comment')} />
+        <Textarea label={t('Коментар')} autosize minRows={2} maxLength={1000} {...form.getInputProps('comment')} />
         <FormButtons onCancel={onDone} loading={create.isPending || update.isPending} />
       </Stack>
     </form>
@@ -216,11 +214,11 @@ const DRIVER_ACTIONS: Partial<Record<OrderStatus, OrderStatus[]>> = {
   in_transit: ['delivered', 'delayed'],
   delayed: ['delivered'],
 };
-const ACTION_LABELS: Partial<Record<OrderStatus, string>> = {
-  delivered: 'Доставлено',
-  delayed: 'Затримка',
-  cancelled: 'Скасувати',
-};
+const actionLabels = (): Partial<Record<OrderStatus, string>> => ({
+  delivered: t('Доставлено'),
+  delayed: t('Затримка'),
+  cancelled: t('Скасувати'),
+});
 
 function OrderDrawer({ id, isManager, onClose }: { id: string; isManager: boolean; onClose: () => void }) {
   const queryClient = useQueryClient();
@@ -233,21 +231,21 @@ function OrderDrawer({ id, isManager, onClose }: { id: string; isManager: boolea
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       queryClient.invalidateQueries({ queryKey: ['trips'] });
-      notifySuccess('Статус оновлено');
+      notifySuccess(t('Статус оновлено'));
     },
     onError: (e) => notifyError(e),
   });
 
-  if (isLoading || !order) return <Text c="dimmed">Завантаження…</Text>;
+  if (isLoading || !order) return <Text c="dimmed">{t('Завантаження…')}</Text>;
   if (editing) return <OrderForm order={order} onDone={() => setEditing(false)} />;
 
   const actions = (isManager ? MANAGER_ACTIONS : DRIVER_ACTIONS)[order.status] ?? [];
   const confirmStatus = (to: OrderStatus) =>
     to === 'cancelled'
       ? modals.openConfirmModal({
-          title: `Скасувати замовлення ${order.number}?`,
-          children: <Text fz="sm">Замовлення буде вилучено з рейсу. Скасування не можна відмінити.</Text>,
-          labels: { confirm: 'Скасувати замовлення', cancel: 'Ні' },
+          title: t('Скасувати замовлення {number}?', { number: order.number }),
+          children: <Text fz="sm">{t('Замовлення буде вилучено з рейсу. Скасування не можна відмінити.')}</Text>,
+          labels: { confirm: t('Скасувати замовлення'), cancel: t('Ні') },
           confirmProps: { color: 'red' },
           onConfirm: () => changeStatus.mutate(to),
         })
@@ -263,16 +261,16 @@ function OrderDrawer({ id, isManager, onClose }: { id: string; isManager: boolea
       </Group>
 
       <SimpleGrid cols={2} spacing="xs">
-        <Info label="Клієнт" value={order.clientName} />
-        <Info label="Дата доставки" value={formatDate(order.plannedDate)} />
-        <Info label="Точка" value={order.pointName} />
-        <Info label="Адреса" value={`${order.city}, ${order.address}`} />
-        <Info label="Вантаж" value={`${formatNumber(order.weightKg)} кг · ${formatNumber(order.volumeM3)} м³`} />
-        <Info label="Місць" value={String(order.places)} />
-        <Info label="Рейс" value={order.tripId ? `№${order.tripId}` : '—'} />
-        <Info label="Доставлено" value={formatDateTime(order.deliveredAt)} />
+        <Info label={t('Клієнт')} value={order.clientName} />
+        <Info label={t('Дата доставки')} value={formatDate(order.plannedDate)} />
+        <Info label={t('Точка')} value={order.pointName} />
+        <Info label={t('Адреса')} value={`${order.city}, ${order.address}`} />
+        <Info label={t('Вантаж')} value={t('{weightKg} кг · {volumeM3} м³', { weightKg: formatNumber(order.weightKg), volumeM3: formatNumber(order.volumeM3) })} />
+        <Info label={t('Місць')} value={String(order.places)} />
+        <Info label={t('Рейс')} value={order.tripId ? `№${order.tripId}` : '—'} />
+        <Info label={t('Доставлено')} value={formatDateTime(order.deliveredAt)} />
       </SimpleGrid>
-      {order.comment && <Info label="Коментар" value={order.comment} />}
+      {order.comment && <Info label={t('Коментар')} value={order.comment} />}
 
       {(actions.length > 0 || (isManager && order.status === 'new')) && (
         <Group gap="xs">
@@ -285,42 +283,38 @@ function OrderDrawer({ id, isManager, onClose }: { id: string; isManager: boolea
               loading={changeStatus.isPending && changeStatus.variables === to}
               onClick={() => confirmStatus(to)}
             >
-              {ACTION_LABELS[to]}
+              {actionLabels()[to]}
             </Button>
           ))}
           {isManager && order.status === 'new' && (
             <>
-              <Button size="xs" variant="default" onClick={() => setEditing(true)}>
-                Редагувати
-              </Button>
+              <Button size="xs" variant="default" onClick={() => setEditing(true)}>{t('Редагувати')}</Button>
               <Button
                 size="xs"
                 variant="subtle"
                 color="red"
                 onClick={() =>
                   modals.openConfirmModal({
-                    title: `Видалити замовлення ${order.number}?`,
-                    labels: { confirm: 'Видалити', cancel: 'Скасувати' },
+                    title: t('Видалити замовлення {number}?', { number: order.number }),
+                    labels: { confirm: t('Видалити'), cancel: t('Скасувати') },
                     confirmProps: { color: 'red' },
                     onConfirm: () =>
                       remove.mutate(order.id, {
                         onSuccess: () => {
-                          notifySuccess('Замовлення видалено');
+                          notifySuccess(t('Замовлення видалено'));
                           onClose();
                         },
                         onError: (e) => notifyError(e),
                       }),
                   })
                 }
-              >
-                Видалити
-              </Button>
+              >{t('Видалити')}</Button>
             </>
           )}
         </Group>
       )}
 
-      <Divider label="Історія статусів" labelPosition="left" />
+      <Divider label={t('Історія статусів')} labelPosition="left" />
       <Timeline active={order.history.length - 1} bulletSize={14} lineWidth={2}>
         {order.history.map((h, i) => (
           <Timeline.Item key={i} title={<OrderStatusBadge status={h.toStatus} />}>

@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { PROOF_STATUS } from '@/lib/labels';
 import { notifyError, toast } from '@/lib/notify';
 import type { Proof } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -22,7 +23,7 @@ export const ProofStatusBadge = ({ proof }: { proof: Proof }) => {
 };
 
 /** Photo of the signed waybill; on a phone the browser offers the camera or the gallery. */
-export function ProofUpload({ orderId, label = 'Фото ТТН', onDone }: { orderId: string; label?: string; onDone?: () => void }) {
+export function ProofUpload({ orderId, label = t('Фото ТТН'), onDone }: { orderId: string; label?: string; onDone?: () => void }) {
   const queryClient = useQueryClient();
   const upload = useMutation({
     mutationFn: (file: File) => {
@@ -35,11 +36,11 @@ export function ProofUpload({ orderId, label = 'Фото ТТН', onDone }: { or
       queryClient.invalidateQueries({ queryKey: ['trips'] });
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       if (proof.status === 'pending') {
-        toast('info', 'Триває автоматична перевірка накладної. Результат надійде сповіщенням', 'Фото завантажено');
+        toast('info', t('Триває автоматична перевірка накладної. Результат надійде сповіщенням'), t('Фото завантажено'));
       } else if (proof.status === 'approved') {
-        toast('success', 'Накладну перевірено автоматично, доставку зараховано', 'Фото підтверджено');
+        toast('success', t('Накладну перевірено автоматично, доставку зараховано'), t('Фото підтверджено'));
       } else {
-        toast('warning', proof.aiResult?.issues?.join('; ') || 'Автоматична перевірка не підтвердила документ', 'Фото передано менеджеру');
+        toast('warning', proof.aiResult?.issues?.join('; ') || t('Автоматична перевірка не підтвердила документ'), t('Фото передано менеджеру'));
       }
       onDone?.();
     },
@@ -49,11 +50,11 @@ export function ProofUpload({ orderId, label = 'Фото ТТН', onDone }: { or
   const pick = (file: File | null) => {
     if (!file) return;
     if (!['image/jpeg', 'image/png'].includes(file.type)) {
-      toast('error', 'Приймаються лише фото у форматі JPEG або PNG');
+      toast('error', t('Приймаються лише фото у форматі JPEG або PNG'));
       return;
     }
     if (file.size > MAX_BYTES) {
-      toast('error', 'Файл завеликий (максимум 10 МБ)');
+      toast('error', t('Файл завеликий (максимум 10 МБ)'));
       return;
     }
     upload.mutate(file);
@@ -63,7 +64,7 @@ export function ProofUpload({ orderId, label = 'Фото ТТН', onDone }: { or
     <FileButton onChange={pick} accept="image/jpeg,image/png">
       {(props) => (
         <Button {...props} size="compact-sm" variant="light" leftSection={<IconCamera size={14} />} loading={upload.isPending}>
-          {upload.isPending ? 'Перевірка…' : label}
+          {upload.isPending ? t('Перевірка…') : label}
         </Button>
       )}
     </FileButton>

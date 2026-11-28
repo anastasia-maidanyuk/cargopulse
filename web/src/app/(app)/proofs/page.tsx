@@ -30,12 +30,13 @@ import { api, fetchFileUrl } from '@/lib/api';
 import { formatDateTime } from '@/lib/labels';
 import { notifyError, notifySuccess } from '@/lib/notify';
 import type { Proof, ProofStatus } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
-const FILTERS: { value: ProofStatus | 'all'; label: string }[] = [
-  { value: 'needs_review', label: 'На перевірці' },
-  { value: 'approved', label: 'Підтверджені' },
-  { value: 'rejected', label: 'Відхилені' },
-  { value: 'all', label: 'Усі' },
+const filters = (): { value: ProofStatus | 'all'; label: string }[] => [
+  { value: 'needs_review', label: t('На перевірці') },
+  { value: 'approved', label: t('Підтверджені') },
+  { value: 'rejected', label: t('Відхилені') },
+  { value: 'all', label: t('Усі') },
 ];
 
 /** Loads a protected photo through the API so the auth cookie and refresh logic apply. */
@@ -58,15 +59,13 @@ function ProofPhoto({ id, onOpen }: { id: string; onOpen: (url: string) => void 
   if (!url)
     return (
       <Center h={220} bg="var(--cp-muted)">
-        <Text fz="sm" c="dimmed">
-          Фото недоступне
-        </Text>
+        <Text fz="sm" c="dimmed">{t('Фото недоступне')}</Text>
       </Center>
     );
   return (
     <Image
       src={url}
-      alt="Фото підписаної ТТН"
+      alt={t('Фото підписаної ТТН')}
       h={220}
       fit="contain"
       bg="var(--cp-muted)"
@@ -104,7 +103,7 @@ function ProofCard({ proof, onOpenPhoto }: { proof: Proof; onOpenPhoto: (url: st
       queryClient.invalidateQueries({ queryKey: ['proofs'] });
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       queryClient.invalidateQueries({ queryKey: ['trips'] });
-      notifySuccess(data.status === 'approved' ? `Доставку ${data.orderNumber} підтверджено` : `Фото ${data.orderNumber} відхилено, водія сповіщено`);
+      notifySuccess(data.status === 'approved' ? t('Доставку {orderNumber} підтверджено', { orderNumber: data.orderNumber }) : t('Фото {orderNumber} відхилено, водія сповіщено', { orderNumber: data.orderNumber }));
     },
     onError: (e) => notifyError(e),
   });
@@ -132,16 +131,13 @@ function ProofCard({ proof, onOpenPhoto }: { proof: Proof; onOpenPhoto: (url: st
         {proof.tripId && (
           <>
             {' · '}
-            <Anchor component={Link} href={`/trips/${proof.tripId}`} fz="xs">
-              рейс №{proof.tripId}
+            <Anchor component={Link} href={`/trips/${proof.tripId}`} fz="xs">{t('рейс №')}{proof.tripId}
             </Anchor>
           </>
         )}
       </Text>
 
-      <Text fz="xs" fw={600} c="dimmed" tt="uppercase" mb={4}>
-        Автоматична перевірка
-      </Text>
+      <Text fz="xs" fw={600} c="dimmed" tt="uppercase" mb={4}>{t('Автоматична перевірка')}</Text>
       {ai?.error ? (
         <Text fz="sm" c="orange">
           {ai.issues?.join('; ') || ai.error}
@@ -149,14 +145,13 @@ function ProofCard({ proof, onOpenPhoto }: { proof: Proof; onOpenPhoto: (url: st
       ) : (
         <Stack gap={4}>
           <List spacing={2} size="sm">
-            <Check value={ai?.isWaybill} label="Документ є товарно-транспортною накладною" />
-            <Check value={ai?.hasStamp} label="Є печатка одержувача" />
-            <Check value={ai?.hasSignature} label="Є підпис одержувача" />
-            <Check value={ai?.addressMatches} label={`Адреса збігається${ai?.recognizedAddress ? `: «${ai.recognizedAddress}»` : ''}`} />
+            <Check value={ai?.isWaybill} label={t('Документ є товарно-транспортною накладною')} />
+            <Check value={ai?.hasStamp} label={t('Є печатка одержувача')} />
+            <Check value={ai?.hasSignature} label={t('Є підпис одержувача')} />
+            <Check value={ai?.addressMatches} label={t('Адреса збігається{value0}', { value0: ai?.recognizedAddress ? `: «${ai.recognizedAddress}»` : '' })} />
           </List>
           {ai?.confidence !== undefined && (
-            <Text fz="xs" c="dimmed">
-              Впевненість моделі: {Math.round(ai.confidence * 100)}%{ai.provider ? ` · ${ai.provider}` : ''}
+            <Text fz="xs" c="dimmed">{t('Впевненість моделі:')}{' '}{Math.round(ai.confidence * 100)}%{ai.provider ? ` · ${ai.provider}` : ''}
             </Text>
           )}
           {!!ai?.issues?.length && (
@@ -169,20 +164,15 @@ function ProofCard({ proof, onOpenPhoto }: { proof: Proof; onOpenPhoto: (url: st
 
       {proof.status === 'needs_review' ? (
         <Stack gap="xs" mt="md">
-          <Textarea placeholder="Коментар для водія (необов’язково)" autosize minRows={1} maxLength={500} value={comment} onChange={(e) => setComment(e.currentTarget.value)} />
+          <Textarea placeholder={t('Коментар для водія (необов’язково)')} autosize minRows={1} maxLength={500} value={comment} onChange={(e) => setComment(e.currentTarget.value)} />
           <Group grow>
-            <Button color="green" leftSection={<IconCheck size={16} />} loading={review.isPending && review.variables === 'approved'} onClick={() => review.mutate('approved')}>
-              Підтвердити
-            </Button>
-            <Button color="red" variant="light" leftSection={<IconX size={16} />} loading={review.isPending && review.variables === 'rejected'} onClick={() => review.mutate('rejected')}>
-              Відхилити
-            </Button>
+            <Button color="green" leftSection={<IconCheck size={16} />} loading={review.isPending && review.variables === 'approved'} onClick={() => review.mutate('approved')}>{t('Підтвердити')}</Button>
+            <Button color="red" variant="light" leftSection={<IconX size={16} />} loading={review.isPending && review.variables === 'rejected'} onClick={() => review.mutate('rejected')}>{t('Відхилити')}</Button>
           </Group>
         </Stack>
       ) : (
         proof.reviewedBy && (
-          <Text fz="xs" c="dimmed" mt="sm">
-            Рішення: {proof.reviewedBy}, {formatDateTime(proof.reviewedAt)}
+          <Text fz="xs" c="dimmed" mt="sm">{t('Рішення:')}{' '}{proof.reviewedBy}, {formatDateTime(proof.reviewedAt)}
             {proof.reviewComment ? ` — «${proof.reviewComment}»` : ''}
           </Text>
         )
@@ -202,11 +192,11 @@ export default function ProofsPage() {
   return (
     <>
       <PageHeader
-        title="Фото підписаних ТТН"
-        description="Фото, які не пройшли автоматичну перевірку, чекають на рішення менеджера"
+        title={t('Фото підписаних ТТН')}
+        description={t('Фото, які не пройшли автоматичну перевірку, чекають на рішення менеджера')}
         actions={filter === 'needs_review' && data.length > 0 ? <Badge color="orange" size="lg">{data.length}</Badge> : undefined}
       />
-      <SegmentedControl mb="lg" value={filter} onChange={(v) => setFilter(v as ProofStatus | 'all')} data={FILTERS} />
+      <SegmentedControl mb="lg" value={filter} onChange={(v) => setFilter(v as ProofStatus | 'all')} data={filters()} />
       {isLoading ? (
         <Center py="xl">
           <Loader />
@@ -214,7 +204,7 @@ export default function ProofsPage() {
       ) : data.length === 0 ? (
         <Card withBorder padding="xl">
           <Text c="dimmed" ta="center">
-            {filter === 'needs_review' ? 'Немає фото, що чекають на перевірку' : 'Фото не знайдено'}
+            {filter === 'needs_review' ? t('Немає фото, що чекають на перевірку') : t('Фото не знайдено')}
           </Text>
         </Card>
       ) : (
@@ -224,8 +214,8 @@ export default function ProofsPage() {
           ))}
         </SimpleGrid>
       )}
-      <Modal opened={!!photo} onClose={() => setPhoto(null)} size="xl" title="Фото ТТН" centered>
-        {photo && <Image src={photo} alt="Фото підписаної ТТН" fit="contain" />}
+      <Modal opened={!!photo} onClose={() => setPhoto(null)} size="xl" title={t('Фото ТТН')} centered>
+        {photo && <Image src={photo} alt={t('Фото підписаної ТТН')} fit="contain" />}
       </Modal>
     </>
   );

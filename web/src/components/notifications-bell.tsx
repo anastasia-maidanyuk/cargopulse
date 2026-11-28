@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { formatDateTime } from '@/lib/labels';
 import { toast } from '@/lib/notify';
 import type { AppNotification, NotificationList } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
 const KEY = ['notifications'];
 
@@ -65,25 +66,21 @@ export function NotificationsBell() {
     <Menu position="bottom-end" width={340} shadow="md">
       <Menu.Target>
         <Indicator label={unread > 99 ? '99+' : unread} size={18} disabled={unread === 0} color="coral" offset={4}>
-          <ActionIcon variant="subtle" color="gray" size="lg" aria-label={`Сповіщення, непрочитаних: ${unread}`}>
+          <ActionIcon variant="subtle" color="gray" size="lg" aria-label={t('Сповіщення, непрочитаних: {unread}', { unread })}>
             <IconBell size={22} stroke={1.6} />
           </ActionIcon>
         </Indicator>
       </Menu.Target>
       <Menu.Dropdown p={0}>
         <Group justify="space-between" px="md" py="sm">
-          <Text fw={600}>Сповіщення</Text>
+          <Text fw={600}>{t('Сповіщення')}</Text>
           {unread > 0 && (
-            <Button variant="subtle" size="compact-xs" leftSection={<IconChecks size={14} />} onClick={() => markAll.mutate()}>
-              Прочитати всі
-            </Button>
+            <Button variant="subtle" size="compact-xs" leftSection={<IconChecks size={14} />} onClick={() => markAll.mutate()}>{t('Прочитати всі')}</Button>
           )}
         </Group>
         <ScrollArea.Autosize mah={420}>
           {items.length === 0 ? (
-            <Text c="dimmed" fz="sm" ta="center" py="lg">
-              Сповіщень немає
-            </Text>
+            <Text c="dimmed" fz="sm" ta="center" py="lg">{t('Сповіщень немає')}</Text>
           ) : (
             <Stack gap={0}>
               {items.map((n) => (

@@ -2,6 +2,7 @@
 
 import { Center, Group, Pagination, Paper, ScrollArea, Skeleton, Table, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
+import { t } from '@/lib/i18n';
 
 export interface Column<T> {
   key: string;
@@ -33,7 +34,7 @@ export function DataTable<T extends { id: string }>({
   pageSize = 20,
   onPageChange,
   onRowClick,
-  emptyText = 'Записів не знайдено',
+  emptyText = t('Записів не знайдено'),
   getRowId = (row) => row.id,
 }: DataTableProps<T>) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
@@ -89,7 +90,7 @@ export function DataTable<T extends { id: string }>({
       {onPageChange && total > 0 && (
         <Group justify="space-between" px="md" py="sm" style={{ borderTop: '1px solid var(--cp-divider)' }}>
           <Text fz="sm" c="dimmed">
-            {from}–{to} з {total}
+            {from}–{to}{' '}{t('з')}{' '}{total}
           </Text>
           {pages > 1 && <Pagination size="sm" value={page} total={pages} onChange={onPageChange} />}
         </Group>

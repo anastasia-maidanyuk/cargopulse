@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { ROLE_LABELS } from '@/lib/labels';
 import { notifyError, notifySuccess } from '@/lib/notify';
 import type { User } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
 interface TwoFactorSetup {
   secret: string;
@@ -64,7 +65,7 @@ function TwoFactorCard() {
     setSentTo(null);
     setCode('');
     setPassword('');
-    notifySuccess(updated.twoFactorEnabled ? 'Двофакторну автентифікацію увімкнено' : 'Двофакторну автентифікацію вимкнено');
+    notifySuccess(updated.twoFactorEnabled ? t('Двофакторну автентифікацію увімкнено') : t('Двофакторну автентифікацію вимкнено'));
   };
 
   const startTotp = () =>
@@ -98,9 +99,7 @@ function TwoFactorCard() {
     });
 
   const cancel = (
-    <Button variant="subtle" color="gray" onClick={() => setStep('idle')} w="fit-content">
-      Скасувати
-    </Button>
+    <Button variant="subtle" color="gray" onClick={() => setStep('idle')} w="fit-content">{t('Скасувати')}</Button>
   );
 
   // The code is sent only by the button (or Enter), so the user can check it before confirming
@@ -115,7 +114,7 @@ function TwoFactorCard() {
         <PinInput
           key={attempt}
           autoFocus
-          aria-label="Шестизначний код"
+          aria-label={t('Шестизначний код')}
           length={6}
           type="number"
           oneTimeCode
@@ -124,28 +123,22 @@ function TwoFactorCard() {
           disabled={busy}
         />
         <Group gap="sm">
-          <Button type="submit" loading={busy} disabled={code.length !== 6}>
-            Підтвердити
-          </Button>
+          <Button type="submit" loading={busy} disabled={code.length !== 6}>{t('Підтвердити')}</Button>
           {cancel}
         </Group>
       </Stack>
     </form>
   );
 
-  const methodLabel = user.twoFactorMethod === 'email' ? 'код на пошту' : 'застосунок-автентифікатор';
+  const methodLabel = user.twoFactorMethod === 'email' ? t('код на пошту') : t('застосунок-автентифікатор');
 
   return (
     <Card withBorder padding="lg">
       <Group justify="space-between" mb="xs">
-        <Title order={3} fz="h4">
-          Двофакторна автентифікація
-        </Title>
-        {user.twoFactorEnabled ? <Badge color="green">Увімкнено: {methodLabel}</Badge> : <Badge color="gray">Вимкнено</Badge>}
+        <Title order={3} fz="h4">{t('Двофакторна автентифікація')}</Title>
+        {user.twoFactorEnabled ? <Badge color="green">{t('Увімкнено:')}{' '}{methodLabel}</Badge> : <Badge color="gray">{t('Вимкнено')}</Badge>}
       </Group>
-      <Text fz="sm" c="dimmed" mb="md">
-        Після введення пароля система додатково запитує одноразовий код: із застосунку Google Authenticator, Microsoft
-        Authenticator або аналогічного, чи з листа на вашу пошту {user.email}.
+      <Text fz="sm" c="dimmed" mb="md">{t('Після введення пароля система додатково запитує одноразовий код: із застосунку Google Authenticator, Microsoft Authenticator або аналогічного, чи з листа на вашу пошту')}{' '}{user.email}.
       </Text>
 
       {user.twoFactorEnabled ? (
@@ -153,82 +146,65 @@ function TwoFactorCard() {
           user.twoFactorMethod === 'email' ? (
             <Stack gap="sm">
               <PasswordInput
-                label="Поточний пароль"
-                description="Для вимкнення кодів на пошту підтвердьте пароль"
+                label={t('Поточний пароль')}
+                description={t('Для вимкнення кодів на пошту підтвердьте пароль')}
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.currentTarget.value)}
                 maw={320}
               />
               <Group gap="sm">
-                <Button color="red" onClick={disableEmail} loading={busy} disabled={!password}>
-                  Вимкнути
-                </Button>
+                <Button color="red" onClick={disableEmail} loading={busy} disabled={!password}>{t('Вимкнути')}</Button>
                 {cancel}
               </Group>
             </Stack>
           ) : (
             <Stack gap="sm">
-              <Text fz="sm">Введіть поточний код із застосунку, щоб вимкнути захист:</Text>
+              <Text fz="sm">{t('Введіть поточний код із застосунку, щоб вимкнути захист:')}</Text>
               {codeInput}
             </Stack>
           )
         ) : (
-          <Button variant="light" color="red" leftSection={<IconShieldOff size={18} />} onClick={() => setStep('disable')} w="fit-content">
-            Вимкнути
-          </Button>
+          <Button variant="light" color="red" leftSection={<IconShieldOff size={18} />} onClick={() => setStep('disable')} w="fit-content">{t('Вимкнути')}</Button>
         )
       ) : step === 'totp-setup' && setup ? (
         qrLeft > 0 ? (
           <Stack gap="md">
-            <Text fz="sm">1. Відскануйте QR-код у застосунку-автентифікаторі.</Text>
-            <Image src={setup.qr} alt="QR-код для застосунку-автентифікатора" w={200} h={200} radius="md" />
+            <Text fz="sm">{t('1. Відскануйте QR-код у застосунку-автентифікаторі.')}</Text>
+            <Image src={setup.qr} alt={t('QR-код для застосунку-автентифікатора')} w={200} h={200} radius="md" />
             <Stack gap={4} w={200}>
               <Progress
                 value={(qrLeft / setup.expiresInSeconds) * 100}
                 color={qrLeft <= 30 ? 'red' : 'indigo'}
                 size="sm"
-                aria-label="Час дії QR-коду"
+                aria-label={t('Час дії QR-коду')}
               />
-              <Text fz="xs" c={qrLeft <= 30 ? 'red' : 'dimmed'}>
-                QR-код дійсний ще {formatSeconds(qrLeft)}
+              <Text fz="xs" c={qrLeft <= 30 ? 'red' : 'dimmed'}>{t('QR-код дійсний ще')}{' '}{formatSeconds(qrLeft)}
               </Text>
             </Stack>
-            <Text fz="xs" c="dimmed">
-              Якщо камера недоступна, введіть ключ вручну: <Code>{setup.secret}</Code>
+            <Text fz="xs" c="dimmed">{t('Якщо камера недоступна, введіть ключ вручну:')}{' '}<Code>{setup.secret}</Code>
             </Text>
-            <Text fz="sm">2. Введіть шестизначний код, який показує застосунок:</Text>
+            <Text fz="sm">{t('2. Введіть шестизначний код, який показує застосунок:')}</Text>
             {codeInput}
           </Stack>
         ) : (
           <Stack gap="sm">
-            <Alert color="orange" icon={<IconClockX size={18} />} title="Час дії QR-коду минув">
-              З міркувань безпеки QR-код діє {formatSeconds(setup.expiresInSeconds)}. Якщо ви вже додали обліковий запис у
-              застосунок, видаліть його там і відскануйте новий код.
-            </Alert>
+            <Alert color="orange" icon={<IconClockX size={18} />} title={t('Час дії QR-коду минув')}>{t('З міркувань безпеки QR-код діє')}{' '}{formatSeconds(setup.expiresInSeconds)}{t('. Якщо ви вже додали обліковий запис у застосунок, видаліть його там і відскануйте новий код.')}</Alert>
             <Group gap="sm">
-              <Button leftSection={<IconRefresh size={18} />} onClick={startTotp} loading={busy}>
-                Отримати новий QR-код
-              </Button>
+              <Button leftSection={<IconRefresh size={18} />} onClick={startTotp} loading={busy}>{t('Отримати новий QR-код')}</Button>
               {cancel}
             </Group>
           </Stack>
         )
       ) : step === 'email-setup' ? (
         <Stack gap="sm">
-          <Text fz="sm">
-            Ми надіслали код на <b>{sentTo}</b>. Введіть його, щоб підтвердити, що листи доходять:
-          </Text>
+          <Text fz="sm">{t('Ми надіслали код на')}{' '}<b>{sentTo}</b>{t('. Введіть його, щоб підтвердити, що листи доходять:')}</Text>
           {codeInput}
         </Stack>
       ) : (
         <Group gap="sm">
-          <Button leftSection={<IconDeviceMobile size={18} />} onClick={startTotp} loading={busy} variant="light">
-            Застосунок-автентифікатор
-          </Button>
-          <Button leftSection={<IconMail size={18} />} onClick={startEmail} loading={busy} variant="light">
-            Код на пошту
-          </Button>
+          <Button leftSection={<IconDeviceMobile size={18} />} onClick={startTotp} loading={busy} variant="light">{t('Застосунок-автентифікатор')}</Button>
+          <Button leftSection={<IconMail size={18} />} onClick={startEmail} loading={busy} variant="light">{t('Код на пошту')}</Button>
         </Group>
       )}
     </Card>
@@ -241,10 +217,10 @@ function PasswordCard() {
   const form = useForm({
     initialValues: { currentPassword: '', newPassword: '', repeat: '' },
     validate: {
-      currentPassword: (v) => (v ? null : 'Введіть поточний пароль'),
+      currentPassword: (v) => (v ? null : t('Введіть поточний пароль')),
       newPassword: (v) =>
-        v.length < 8 ? 'Щонайменше 8 символів' : !/\d/.test(v) || !/[A-Za-zА-Яа-яІіЇїЄєҐґ]/.test(v) ? 'Потрібні літера і цифра' : null,
-      repeat: (v, values) => (v === values.newPassword ? null : 'Паролі не збігаються'),
+        v.length < 8 ? t('Щонайменше 8 символів') : !/\d/.test(v) || !/[A-Za-zА-Яа-яІіЇїЄєҐґ]/.test(v) ? t('Потрібні літера і цифра') : null,
+      repeat: (v, values) => (v === values.newPassword ? null : t('Паролі не збігаються')),
     },
   });
 
@@ -254,7 +230,7 @@ function PasswordCard() {
       const { user } = await api<{ user: User }>('/auth/password', { method: 'POST', body: { currentPassword, newPassword } });
       setUser(user);
       form.reset();
-      notifySuccess('Пароль змінено. Сесії на інших пристроях завершено');
+      notifySuccess(t('Пароль змінено. Сесії на інших пристроях завершено'));
     } catch (e) {
       notifyError(e, form);
     } finally {
@@ -264,17 +240,13 @@ function PasswordCard() {
 
   return (
     <Card withBorder padding="lg">
-      <Title order={3} fz="h4" mb="md">
-        Зміна пароля
-      </Title>
+      <Title order={3} fz="h4" mb="md">{t('Зміна пароля')}</Title>
       <form onSubmit={submit} noValidate>
         <Stack gap="sm">
-          <PasswordInput label="Поточний пароль" autoComplete="current-password" {...form.getInputProps('currentPassword')} />
-          <PasswordInput label="Новий пароль" autoComplete="new-password" {...form.getInputProps('newPassword')} />
-          <PasswordInput label="Повторіть новий пароль" autoComplete="new-password" {...form.getInputProps('repeat')} />
-          <Button type="submit" loading={busy} w="fit-content" mt="xs">
-            Змінити пароль
-          </Button>
+          <PasswordInput label={t('Поточний пароль')} autoComplete="current-password" {...form.getInputProps('currentPassword')} />
+          <PasswordInput label={t('Новий пароль')} autoComplete="new-password" {...form.getInputProps('newPassword')} />
+          <PasswordInput label={t('Повторіть новий пароль')} autoComplete="new-password" {...form.getInputProps('repeat')} />
+          <Button type="submit" loading={busy} w="fit-content" mt="xs">{t('Змінити пароль')}</Button>
         </Stack>
       </form>
     </Card>
@@ -287,11 +259,9 @@ export default function ProfilePage() {
 
   return (
     <>
-      <PageHeader title="Мій профіль" description={`${user.firstName} ${user.lastName} · ${ROLE_LABELS[user.role]} · ${user.email}`} />
+      <PageHeader title={t('Мій профіль')} description={`${user.firstName} ${user.lastName} · ${ROLE_LABELS[user.role]} · ${user.email}`} />
       {!user.twoFactorEnabled && user.role !== 'driver' && (
-        <Alert color="orange" mb="lg">
-          Рекомендуємо увімкнути двофакторну автентифікацію: обліковий запис менеджера має доступ до даних клієнтів.
-        </Alert>
+        <Alert color="orange" mb="lg">{t('Рекомендуємо увімкнути двофакторну автентифікацію: обліковий запис менеджера має доступ до даних клієнтів.')}</Alert>
       )}
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
         <TwoFactorCard />

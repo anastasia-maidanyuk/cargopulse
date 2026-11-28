@@ -15,6 +15,7 @@ import { api, ApiError } from '@/lib/api';
 import { DISTANCE_SOURCE_LABELS, formatDateTime, formatDuration, formatNumber, formatTime } from '@/lib/labels';
 import { notifyError, notifySuccess } from '@/lib/notify';
 import type { OrderStatus, Proof, TripDetails, TripStatus } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
 function googleMapsUrl(trip: TripDetails) {
   const depot = `${trip.depot.latitude},${trip.depot.longitude}`;
@@ -46,7 +47,7 @@ export default function TripPage() {
     onSuccess: (data) => {
       queryClient.setQueryData(['trips', 'detail', id], data);
       refresh();
-      notifySuccess('Статус рейсу оновлено');
+      notifySuccess(t('Статус рейсу оновлено'));
     },
     onError: (e) => notifyError(e),
   });
@@ -55,7 +56,7 @@ export default function TripPage() {
       api(`/orders/${orderId}/status`, { method: 'PATCH', body: { status } }),
     onSuccess: () => {
       refresh();
-      notifySuccess('Статус зупинки оновлено');
+      notifySuccess(t('Статус зупинки оновлено'));
     },
     onError: (e) => notifyError(e),
   });
@@ -69,7 +70,7 @@ export default function TripPage() {
   if (error || !trip)
     return (
       <Paper p="xl">
-        <Text>{error instanceof ApiError && error.status === 404 ? 'Рейс не знайдено' : 'Не вдалося завантажити рейс'}</Text>
+        <Text>{error instanceof ApiError && error.status === 404 ? t('Рейс не знайдено') : t('Не вдалося завантажити рейс')}</Text>
       </Paper>
     );
 
@@ -77,7 +78,7 @@ export default function TripPage() {
     modals.openConfirmModal({
       title,
       children: <Text fz="sm">{text}</Text>,
-      labels: { confirm: 'Підтвердити', cancel: 'Скасувати' },
+      labels: { confirm: t('Підтвердити'), cancel: t('Скасувати') },
       confirmProps: { color },
       onConfirm: () => changeTrip.mutate(status),
     });
@@ -88,34 +89,28 @@ export default function TripPage() {
     <Stack>
       <Anchor component={Link} href="/trips" fz="sm">
         <Group gap={4}>
-          <IconArrowLeft size={16} /> До списку рейсів
-        </Group>
+          <IconArrowLeft size={16} />{' '}{t('До списку рейсів')}</Group>
       </Anchor>
 
       <Group justify="space-between" align="flex-start">
         <div>
           <Group gap="sm">
-            <Title order={1} fz={{ base: 'h3', sm: 'h2' }}>
-              Рейс №{trip.id}
+            <Title order={1} fz={{ base: 'h3', sm: 'h2' }}>{t('Рейс №')}{trip.id}
             </Title>
             <TripStatusBadge status={trip.status} />
           </Group>
           <Text c="dimmed" fz="sm" mt={4}>
-            {trip.routeName ?? 'Без маршруту'} · виїзд {formatDateTime(trip.departureAt)}
+            {trip.routeName ?? t('Без маршруту')}{' '}{t('· виїзд')}{' '}{formatDateTime(trip.departureAt)}
           </Text>
         </div>
         <Group gap="xs">
-          <Button component="a" href={googleMapsUrl(trip)} target="_blank" variant="default" leftSection={<IconBrandGoogleMaps size={18} />}>
-            Маршрут на карті
-          </Button>
+          <Button component="a" href={googleMapsUrl(trip)} target="_blank" variant="default" leftSection={<IconBrandGoogleMaps size={18} />}>{t('Маршрут на карті')}</Button>
           {trip.status === 'planned' && (
             <Button
               leftSection={<IconPlayerPlay size={18} />}
               loading={changeTrip.isPending}
-              onClick={() => confirm('in_progress', 'Почати рейс?', 'Усі заплановані замовлення перейдуть у статус «В дорозі».')}
-            >
-              Почати рейс
-            </Button>
+              onClick={() => confirm('in_progress', t('Почати рейс?'), t('Усі заплановані замовлення перейдуть у статус «В дорозі».'))}
+            >{t('Почати рейс')}</Button>
           )}
           {trip.status === 'in_progress' && (
             <Button
@@ -123,36 +118,30 @@ export default function TripPage() {
               leftSection={<IconCheck size={18} />}
               loading={changeTrip.isPending}
               onClick={() =>
-                confirm('completed', 'Завершити рейс?', 'Недоставлені замовлення отримають статус «Затримано», транспорт стане вільним.', 'green')
+                confirm('completed', t('Завершити рейс?'), t('Недоставлені замовлення отримають статус «Затримано», транспорт стане вільним.'), 'green')
               }
-            >
-              Завершити рейс
-            </Button>
+            >{t('Завершити рейс')}</Button>
           )}
           {isManager && trip.status === 'planned' && (
             <Button
               variant="light"
               color="red"
-              onClick={() => confirm('cancelled', 'Скасувати рейс?', 'Замовлення повернуться до статусу «Нове» і їх можна буде запланувати знову.', 'red')}
-            >
-              Скасувати
-            </Button>
+              onClick={() => confirm('cancelled', t('Скасувати рейс?'), t('Замовлення повернуться до статусу «Нове» і їх можна буде запланувати знову.'), 'red')}
+            >{t('Скасувати')}</Button>
           )}
         </Group>
       </Group>
 
       <SimpleGrid cols={{ base: 2, md: 4 }}>
-        <Stat label="Водій" value={trip.driverName ?? '—'} />
-        <Stat label="Транспорт" value={trip.vehicleModel ? `${trip.vehicleModel} · ${trip.licensePlate}` : '—'} />
+        <Stat label={t('Водій')} value={trip.driverName ?? '—'} />
+        <Stat label={t('Транспорт|одиниця')} value={trip.vehicleModel ? `${trip.vehicleModel} · ${trip.licensePlate}` : '—'} />
         <Stat
-          label="Відстань (склад → точки → склад)"
-          value={`${formatNumber(trip.distanceKm)} км · ${formatDuration(trip.durationMin)}`}
-          hint={`${DISTANCE_SOURCE_LABELS[trip.distanceSource]}${trip.straightDistanceKm != null && trip.distanceSource === 'osrm' ? `; по прямій ${formatNumber(trip.straightDistanceKm)} км` : ''}${trip.plannedReturnAt ? `; повернення ≈ ${formatTime(trip.plannedReturnAt)}` : ''}`}
+          label={t('Відстань (склад → точки → склад)')}
+          value={t('{distanceKm} км · {durationMin}', { distanceKm: formatNumber(trip.distanceKm), durationMin: formatDuration(trip.durationMin) })}
+          hint={`${DISTANCE_SOURCE_LABELS[trip.distanceSource]}${trip.straightDistanceKm != null && trip.distanceSource === 'osrm' ? t('; по прямій {straightDistanceKm} км', { straightDistanceKm: formatNumber(trip.straightDistanceKm) }) : ''}${trip.plannedReturnAt ? t('; повернення ≈ {plannedReturnAt}', { plannedReturnAt: formatTime(trip.plannedReturnAt) }) : ''}`}
         />
         <Card withBorder padding="sm">
-          <Text fz="xs" c="dimmed" mb={4}>
-            Завантаження
-          </Text>
+          <Text fz="xs" c="dimmed" mb={4}>{t('Завантаження')}</Text>
           <LoadBar weight={trip.totalWeightKg} capacity={trip.capacityKg} />
         </Card>
       </SimpleGrid>
@@ -160,20 +149,17 @@ export default function TripPage() {
       <TripDocuments tripId={trip.id} tripStatus={trip.status} canGenerate={isManager} />
 
       <Group justify="space-between" mt="sm">
-        <Title order={2} fz="h4">
-          Зупинки
-        </Title>
-        <Badge color="green" size="lg">
-          Доставлено {delivered} з {trip.orders.length}
+        <Title order={2} fz="h4">{t('Зупинки')}</Title>
+        <Badge color="green" size="lg">{t('Доставлено')}{' '}{delivered}{' '}{t('з')}{' '}{trip.orders.length}
         </Badge>
       </Group>
 
       <Stack gap="xs">
         <StopRow
           index={0}
-          title="Склад"
-          subtitle="Початок і кінець рейсу"
-          hint={`Виїзд ${formatTime(trip.departureAt)}${trip.plannedReturnAt ? ` · повернення ≈ ${formatTime(trip.plannedReturnAt)}` : ''}`}
+          title={t('Склад')}
+          subtitle={t('Початок і кінець рейсу')}
+          hint={t('Виїзд {departureAt}{value1}', { departureAt: formatTime(trip.departureAt), value1: trip.plannedReturnAt ? t(' · повернення ≈ {plannedReturnAt}', { plannedReturnAt: formatTime(trip.plannedReturnAt) }) : '' })}
           icon={<IconBuildingWarehouse size={18} />}
         />
         {trip.orders.map((o, i) => {
@@ -190,10 +176,10 @@ export default function TripPage() {
               key={o.id}
               index={i + 1}
               title={`${o.pointName} · ${o.clientName}`}
-              subtitle={`${o.city}, ${o.address} · ${o.number} · ${formatNumber(o.weightKg)} кг, ${o.places} місц.${o.comment ? ` · ${o.comment}` : ''}`}
+              subtitle={t('{city}, {address} · {number} · {weightKg} кг, {places} місц.{value5}', { city: o.city, address: o.address, number: o.number, weightKg: formatNumber(o.weightKg), places: o.places, value5: o.comment ? ` · ${o.comment}` : '' })}
               hint={
                 o.plannedArrivalAt
-                  ? `Прибуття ≈ ${formatTime(o.plannedArrivalAt)} · ${formatNumber(o.legDistanceKm)} км, ${formatDuration(o.legDurationMin)} ${i === 0 ? 'від складу' : 'від попередньої зупинки'}`
+                  ? t('Прибуття ≈ {plannedArrivalAt} · {legDistanceKm} км, {legDurationMin} {value3}', { plannedArrivalAt: formatTime(o.plannedArrivalAt), legDistanceKm: formatNumber(o.legDistanceKm), legDurationMin: formatDuration(o.legDurationMin), value3: i === 0 ? t('від складу') : t('від попередньої зупинки') })
                   : undefined
               }
               right={
@@ -201,20 +187,16 @@ export default function TripPage() {
                   <OrderStatusBadge status={o.status} />
                   {proof && <ProofStatusBadge proof={proof} />}
                   {waybill && (
-                    <Button size="compact-sm" variant="subtle" leftSection={<IconFileText size={14} />} onClick={() => openDocument(waybill)}>
-                      ТТН
-                    </Button>
+                    <Button size="compact-sm" variant="subtle" leftSection={<IconFileText size={14} />} onClick={() => openDocument(waybill)}>{t('ТТН')}</Button>
                   )}
-                  {canUpload && <ProofUpload orderId={o.id} label={proof ? 'Нове фото' : 'Фото ТТН'} />}
+                  {canUpload && <ProofUpload orderId={o.id} label={proof ? t('Нове фото') : t('Фото ТТН')} />}
                   {canAct && (
                     <Button
                       size="compact-sm"
                       color="green"
                       loading={changeOrder.isPending && changeOrder.variables?.orderId === o.id}
                       onClick={() => changeOrder.mutate({ orderId: o.id, status: 'delivered' })}
-                    >
-                      Доставлено
-                    </Button>
+                    >{t('Доставлено')}</Button>
                   )}
                   {canAct && o.status === 'in_transit' && (
                     <Button
@@ -223,9 +205,7 @@ export default function TripPage() {
                       color="orange"
                       leftSection={<IconClock size={14} />}
                       onClick={() => changeOrder.mutate({ orderId: o.id, status: 'delayed' })}
-                    >
-                      Затримка
-                    </Button>
+                    >{t('Затримка')}</Button>
                   )}
                 </Group>
               }
