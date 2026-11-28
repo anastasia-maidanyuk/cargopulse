@@ -6,7 +6,7 @@ import { badRequest, forbidden, notFound } from '../../lib/http-error.js';
 import { idParam } from '../../lib/sql.js';
 import { storage } from '../../lib/storage.js';
 import type { UserRole } from '../../lib/tokens.js';
-import { isAutoApproved, visionProvider } from '../../lib/vision.js';
+import { isAutoApproved, issuesText, visionProvider } from '../../lib/vision.js';
 import { notifyRoles, notifyUsers } from '../notifications/notifications.service.js';
 import { setOrdersStatus } from '../orders/order-status.js';
 
@@ -110,7 +110,7 @@ export async function uploadProof(actor: Actor, orderId: number, file: { buffer:
   );
 
   if (!visionProvider) {
-    await finishCheck(id, order, actor, false, { error: 'AI check is not configured', issues: ['Автоматична перевірка недоступна'] });
+    await finishCheck(id, order, actor, false, { error: 'AI check is not configured', issues: ['ai_unavailable'] });
   } else {
     // The model may answer in a few seconds or in a minute, so the driver doesn't wait for it:
     // the photo stays "pending" and the result arrives as a notification
@@ -134,7 +134,7 @@ async function runAiCheck(proofId: string, order: OrderForProof, uploadedBy: Act
     aiResult = { ...result, provider: `gemini:${model}` };
   } catch (error) {
     console.error('AI check failed', error);
-    aiResult = { error: 'AI check failed', issues: ['Не вдалося виконати автоматичну перевірку'], provider: visionProvider!.name };
+    aiResult = { error: 'AI check failed', issues: ['ai_failed'], provider: visionProvider!.name };
   }
   await finishCheck(proofId, order, uploadedBy, approved, aiResult).catch((error) => console.error('Saving AI check failed', error));
 }
@@ -151,7 +151,8 @@ async function finishCheck(proofId: string, order: OrderForProof, uploadedBy: Ac
     }
   });
 
-  const issues = (aiResult.issues as string[] | undefined)?.join('; ');
+  const issueCodes = (aiResult.issues as string[] | undefined) ?? [];
+  const issues = issuesText(issueCodes);
   const link = order.tripId ? `/trips/${order.tripId}` : undefined;
   if (approved) {
     await notifyUsers([uploadedBy.id], {
@@ -159,6 +160,7 @@ async function finishCheck(proofId: string, order: OrderForProof, uploadedBy: Ac
       title: `Фото ТТН ${order.number} підтверджено автоматично`,
       body: 'Доставку зараховано',
       link,
+      params: { number: order.number, auto: true },
     });
     return;
   }
@@ -167,6 +169,7 @@ async function finishCheck(proofId: string, order: OrderForProof, uploadedBy: Ac
     title: `Фото ТТН ${order.number} потребує перевірки`,
     body: issues || 'Автоматична перевірка не підтвердила документ',
     link: '/proofs',
+    params: { number: order.number, issues: issueCodes },
   });
   // Without AI the driver already sees the status in the upload response; managers see it in the review queue
   if (visionProvider && uploadedBy.role === 'driver') {
@@ -175,6 +178,7 @@ async function finishCheck(proofId: string, order: OrderForProof, uploadedBy: Ac
       title: `Фото ТТН ${order.number} передано менеджеру`,
       body: issues || 'Автоматична перевірка не підтвердила документ',
       link,
+      params: { number: order.number, issues: issueCodes },
     });
   }
 }
@@ -183,15 +187,16 @@ async function finishCheck(proofId: string, order: OrderForProof, uploadedBy: Ac
 export async function recoverPendingProofs() {
   const rows = await query<{ id: string }>(
     `UPDATE delivery_proofs
-     SET status = 'needs_review', ai_result = '{"error": "AI check was interrupted", "issues": ["Автоматичну перевірку перервано"]}'
+     SET status = 'needs_review', ai_result = '{"error": "AI check was interrupted", "issues": ["ai_interrupted"]}'
      WHERE status = 'pending' RETURNING id`
   );
   if (rows.length) {
     await notifyRoles(['admin', 'manager'], {
-      type: 'proof_review',
+      type: 'proofs_interrupted',
       title: `Фото ТТН потребують перевірки: ${rows.length}`,
       body: 'Автоматичну перевірку перервано перезапуском сервера',
       link: '/proofs',
+      params: { count: rows.length },
     });
   }
 }
@@ -249,6 +254,7 @@ export async function reviewProof(actor: Actor, id: number, input: z.infer<typeo
       title: input.decision === 'approved' ? `Фото ТТН ${proof.orderNumber} підтверджено` : `Фото ТТН ${proof.orderNumber} відхилено`,
       body: input.comment || undefined,
       link: proof.tripId ? `/trips/${proof.tripId}` : undefined,
+      params: { number: proof.orderNumber, comment: input.comment || null },
     });
   }
   return publicProof(await getProof(id));

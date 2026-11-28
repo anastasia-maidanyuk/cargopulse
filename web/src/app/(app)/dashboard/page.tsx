@@ -23,7 +23,7 @@ import { StatCard } from '@/components/stat-card';
 import { TripStatusBadge } from '@/components/status-badge';
 import type { MapTrip } from '@/components/trips-map';
 import { api } from '@/lib/api';
-import { formatDate, formatNumber, formatTime } from '@/lib/labels';
+import { formatDate, formatNumber, formatTime, issuesText } from '@/lib/labels';
 import type { OrderStatus, TripDetails } from '@/lib/types';
 import { t } from '@/lib/i18n';
 
@@ -90,7 +90,7 @@ function attentionItems(a: Dashboard['attention']): AttentionItem[] {
       color: 'red',
       icon: <IconPhotoExclamation size={18} />,
       title: t('Фото ТТН {orderNumber} потребує перевірки', { orderNumber: p.orderNumber }),
-      text: p.issues?.join('; ') || t('Автоматична перевірка не підтвердила документ'),
+      text: issuesText(p.issues) || t('Автоматична перевірка не підтвердила документ'),
       href: '/proofs',
     });
   }

@@ -4,7 +4,7 @@ import { Badge, Button, FileButton, Tooltip } from '@mantine/core';
 import { IconCamera } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { PROOF_STATUS } from '@/lib/labels';
+import { issuesText, PROOF_STATUS } from '@/lib/labels';
 import { notifyError, toast } from '@/lib/notify';
 import type { Proof } from '@/lib/types';
 import { t } from '@/lib/i18n';
@@ -18,7 +18,7 @@ export const ProofStatusBadge = ({ proof }: { proof: Proof }) => {
       {PROOF_STATUS[proof.status].label}
     </Badge>
   );
-  const hint = proof.status === 'rejected' ? proof.reviewComment || issues.join('; ') : issues.join('; ');
+  const hint = proof.status === 'rejected' ? proof.reviewComment || issuesText(issues) : issuesText(issues);
   return hint ? <Tooltip label={hint} multiline w={260}>{badge}</Tooltip> : badge;
 };
 
@@ -40,7 +40,7 @@ export function ProofUpload({ orderId, label = t('Фото ТТН'), onDone }: {
       } else if (proof.status === 'approved') {
         toast('success', t('Накладну перевірено автоматично, доставку зараховано'), t('Фото підтверджено'));
       } else {
-        toast('warning', proof.aiResult?.issues?.join('; ') || t('Автоматична перевірка не підтвердила документ'), t('Фото передано менеджеру'));
+        toast('warning', issuesText(proof.aiResult?.issues) || t('Автоматична перевірка не підтвердила документ'), t('Фото передано менеджеру'));
       }
       onDone?.();
     },

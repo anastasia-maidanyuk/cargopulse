@@ -246,6 +246,8 @@ export interface AppNotification {
   title: string;
   body: string | null;
   link: string | null;
+  /** Event data for phrasing the notification in the reader's language (absent in older rows) */
+  params?: Record<string, unknown> | null;
   readAt: string | null;
   createdAt: string;
 }

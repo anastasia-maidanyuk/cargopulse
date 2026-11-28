@@ -158,6 +158,7 @@ export async function changeOrderStatus(actor: Actor, id: number, to: OrderStatu
       title: `Затримка доставки ${order.number}`,
       body: order.clientName,
       link: order.tripId ? `/trips/${order.tripId}` : '/orders',
+      params: { number: order.number, clientName: order.clientName },
     });
   }
   return getOrder(actor, id);

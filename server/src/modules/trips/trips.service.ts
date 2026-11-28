@@ -104,6 +104,7 @@ export async function generateTrips(actor: Actor, input: z.infer<typeof generate
         title: trip.created ? `Новий рейс №${trip.tripId} на ${input.date}` : `До рейсу №${trip.tripId} додано замовлення`,
         body: `${trip.routeName}: замовлень додано ${trip.ordersAdded}`,
         link: `/trips/${trip.tripId}`,
+        params: { tripId: trip.tripId, date: input.date, routeName: trip.routeName, ordersAdded: trip.ordersAdded, created: trip.created },
       });
     }
   }
@@ -316,6 +317,7 @@ export async function changeTripStatus(actor: Actor, id: number, to: TripStatus)
       type: 'trip_status',
       title: to === 'in_progress' ? `Рейс №${id} розпочато` : `Рейс №${id} завершено`,
       link: `/trips/${id}`,
+      params: { tripId: id, status: to },
     });
   }
   return getTrip(actor, id);

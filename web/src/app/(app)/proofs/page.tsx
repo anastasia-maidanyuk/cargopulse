@@ -27,7 +27,7 @@ import { PageHeader } from '@/components/page-header';
 import { ProofStatusBadge } from '@/components/proof-upload';
 import { OrderStatusBadge } from '@/components/status-badge';
 import { api, fetchFileUrl } from '@/lib/api';
-import { formatDateTime } from '@/lib/labels';
+import { formatDateTime, issuesText } from '@/lib/labels';
 import { notifyError, notifySuccess } from '@/lib/notify';
 import type { Proof, ProofStatus } from '@/lib/types';
 import { t } from '@/lib/i18n';
@@ -140,7 +140,7 @@ function ProofCard({ proof, onOpenPhoto }: { proof: Proof; onOpenPhoto: (url: st
       <Text fz="xs" fw={600} c="dimmed" tt="uppercase" mb={4}>{t('Автоматична перевірка')}</Text>
       {ai?.error ? (
         <Text fz="sm" c="orange">
-          {ai.issues?.join('; ') || ai.error}
+          {issuesText(ai.issues) || ai.error}
         </Text>
       ) : (
         <Stack gap={4}>
@@ -156,7 +156,7 @@ function ProofCard({ proof, onOpenPhoto }: { proof: Proof; onOpenPhoto: (url: st
           )}
           {!!ai?.issues?.length && (
             <Text fz="sm" c="orange">
-              {ai.issues.join('; ')}
+              {issuesText(ai.issues)}
             </Text>
           )}
         </Stack>

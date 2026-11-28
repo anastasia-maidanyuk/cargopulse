@@ -2,6 +2,29 @@ import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 import { env } from '../config/env.js';
 
+/**
+ * Problems are returned as codes, so the interface shows them in the reader's language.
+ * The model chooses from the first five; the ai_* codes are set by the server when the check itself fails.
+ */
+export const MODEL_ISSUES = ['not_waybill', 'no_stamp', 'no_signature', 'address_mismatch', 'unreadable'] as const;
+export type IssueCode = (typeof MODEL_ISSUES)[number] | 'ai_unavailable' | 'ai_failed' | 'ai_interrupted';
+
+// Ukrainian wording for the text stored next to the codes (notifications, older clients)
+const ISSUE_LABELS_UK: Record<IssueCode, string> = {
+  not_waybill: 'Документ не є товарно-транспортною накладною',
+  no_stamp: 'Відсутня печатка вантажоодержувача',
+  no_signature: 'Відсутній підпис вантажоодержувача',
+  address_mismatch: 'Адреса розвантаження не відповідає замовленню',
+  unreadable: 'Документ погано читається',
+  ai_unavailable: 'Автоматична перевірка недоступна',
+  ai_failed: 'Не вдалося виконати автоматичну перевірку',
+  ai_interrupted: 'Автоматичну перевірку перервано',
+};
+
+/** Ukrainian text of issue codes; unknown values (older free-text issues) are kept as they are. */
+export const issuesText = (codes: readonly string[] | undefined) =>
+  (codes ?? []).map((c) => ISSUE_LABELS_UK[c as IssueCode] ?? c).join('; ');
+
 export const waybillCheckSchema = z.object({
   isWaybill: z.boolean().describe('The photo shows a consignment note (ТТН), not another document or a random picture'),
   hasStamp: z.boolean().describe('A stamp or seal impression of the consignee is visible'),
@@ -9,7 +32,7 @@ export const waybillCheckSchema = z.object({
   recognizedAddress: z.string().nullable().describe('Unloading address as read from the document, or null'),
   addressMatches: z.boolean().describe('The unloading address on the document is the expected one'),
   confidence: z.number().min(0).max(1).describe('Overall confidence that this is a valid signed proof of delivery for the order'),
-  issues: z.array(z.string()).describe('Short list of problems in Ukrainian, empty if none'),
+  issues: z.array(z.enum(MODEL_ISSUES)).describe('Codes of the problems found, empty if none'),
 });
 
 export type WaybillCheck = z.infer<typeof waybillCheckSchema>;
@@ -38,7 +61,9 @@ Check the photo and fill every field of the JSON schema:
 - recognizedAddress: the unloading address exactly as written on the document, or null if unreadable;
 - addressMatches: the unloading address refers to the same place as expected (ignore abbreviations such as "вул."/"вулиця", letter case and punctuation);
 - confidence: from 0 to 1, how sure you are that this is a valid signed proof of delivery for this order;
-- issues: short problems in Ukrainian, for example "немає печатки одержувача"; empty array if everything is fine.`;
+- issues: codes of every problem found, empty array if everything is fine:
+  not_waybill (not a consignment note), no_stamp (no consignee stamp), no_signature (no consignee signature),
+  address_mismatch (the unloading address differs from the expected one), unreadable (the photo is too blurry or cut off to check).`;
 
 // The check runs in the background after the upload, so the model gets enough time even under high load;
 // whatever isn't answered within the total budget goes to a manager

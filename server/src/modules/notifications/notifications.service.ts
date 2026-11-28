@@ -5,9 +5,12 @@ import type { UserRole } from '../../lib/tokens.js';
 
 export interface NotificationInput {
   type: string;
+  /** Ukrainian text: shown by older clients and when the interface doesn't know the type */
   title: string;
   body?: string;
   link?: string;
+  /** Event data the interface uses to phrase the notification in the reader's language */
+  params?: Record<string, unknown>;
 }
 
 /** Open SSE connections by user id; a user may have several tabs open. */
@@ -54,10 +57,10 @@ export async function notifyUsers(userIds: string[], input: NotificationInput, d
   const unique = [...new Set(userIds.map(String))];
   if (unique.length === 0) return;
   const rows = await query<{ id: string; userId: string; createdAt: string }>(
-    `INSERT INTO notifications (user_id, type, title, body, link)
-     SELECT u, $2, $3, $4, $5 FROM unnest($1::bigint[]) AS u
+    `INSERT INTO notifications (user_id, type, title, body, link, params)
+     SELECT u, $2, $3, $4, $5, $6 FROM unnest($1::bigint[]) AS u
      RETURNING id, user_id AS "userId", created_at AS "createdAt"`,
-    [unique, input.type, input.title, input.body ?? null, input.link ?? null],
+    [unique, input.type, input.title, input.body ?? null, input.link ?? null, input.params ? JSON.stringify(input.params) : null],
     db
   );
   for (const row of rows) push(row.userId, 'notification', { id: row.id, ...input, createdAt: row.createdAt, readAt: null });
@@ -70,7 +73,7 @@ export async function notifyRoles(roles: UserRole[], input: NotificationInput, d
 
 export async function listNotifications(userId: string) {
   const items = await query(
-    `SELECT id, type, title, body, link, read_at AS "readAt", created_at AS "createdAt"
+    `SELECT id, type, title, body, link, params, read_at AS "readAt", created_at AS "createdAt"
      FROM notifications WHERE user_id = $1 ORDER BY created_at DESC, id DESC LIMIT 30`,
     [userId]
   );

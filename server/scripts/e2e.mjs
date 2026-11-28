@@ -153,6 +153,11 @@ async function scenario() {
   await drv('POST', '/api/routes/optimize', { pointIds: [points[0].id, points[1].id] }, 403);
   const assigned = await drv('GET', '/api/notifications');
   check(assigned.items.some((n) => n.type === 'trip_assigned'), 'driver notified about the new trip');
+  const assignedNote = assigned.items.find((n) => n.type === 'trip_assigned');
+  check(
+    String(assignedNote?.params?.tripId) === String(tripId) && assignedNote.params.ordersAdded === 3 && assignedNote.params.created === true,
+    'notification keeps event data for any interface language'
+  );
   check((await drv('GET', `/api/trips/${tripId}/documents`)).length === 4, 'trip documents exist right after generation');
 
   // Two-factor authentication: setup, confirmation, two-step login, disabling
@@ -231,12 +236,15 @@ async function scenario() {
   form.append('photo', new Blob([photo], { type: 'image/png' }), 'ttn.png');
   const proof = await drv('POST', `/api/orders/${orders[2].id}/proofs`, form, 201);
   check(proof.status === 'needs_review', 'photo without AI goes to manual review');
+  check(JSON.stringify(proof.aiResult?.issues) === '["ai_unavailable"]', 'AI problems are stored as codes');
   const bad = new FormData();
   bad.append('photo', new Blob(['not an image'], { type: 'text/plain' }), 'x.txt');
   await drv('POST', `/api/orders/${orders[2].id}/proofs`, bad, 400);
 
   const adminNotes = await admin('GET', '/api/notifications');
   check(adminNotes.items.some((n) => n.type === 'proof_review') && adminNotes.unread > 0, 'manager notified about photo');
+  const reviewNote = adminNotes.items.find((n) => n.type === 'proof_review');
+  check(reviewNote?.params?.issues?.[0] === 'ai_unavailable' && reviewNote.params.number === orders[2].number, 'review notification carries the order and issue codes');
   const queue = await admin('GET', '/api/proofs?status=needs_review');
   check(queue.length === 1, 'review queue contains the photo');
   await drv('PATCH', `/api/proofs/${proof.id}`, { decision: 'approved' }, 403);

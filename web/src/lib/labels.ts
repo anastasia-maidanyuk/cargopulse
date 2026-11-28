@@ -151,3 +151,19 @@ export const OPTIMIZATION_METHOD_LABELS = translated<OptimizationMethod>({
   two_opt_or_opt: 'Найближчий сусід + 2-opt + Or-opt',
   exact: 'Точний розв’язок (Гелд–Карп)',
 });
+
+// Problems found by the AI check; older records may hold free Ukrainian text, which is shown as is
+const ISSUE_LABELS = translated<string>({
+  not_waybill: 'Документ не є товарно-транспортною накладною',
+  no_stamp: 'Відсутня печатка вантажоодержувача',
+  no_signature: 'Відсутній підпис вантажоодержувача',
+  address_mismatch: 'Адреса розвантаження не відповідає замовленню',
+  unreadable: 'Документ погано читається',
+  ai_unavailable: 'Автоматична перевірка недоступна',
+  ai_failed: 'Не вдалося виконати автоматичну перевірку',
+  ai_interrupted: 'Автоматичну перевірку перервано',
+});
+
+/** "no_stamp" -> "No consignee stamp"; the texts of several issues are joined with "; " */
+export const issuesText = (issues: readonly string[] | null | undefined) =>
+  (issues ?? []).filter(Boolean).map((i) => (i in ISSUE_LABELS ? ISSUE_LABELS[i] : i)).join('; ');

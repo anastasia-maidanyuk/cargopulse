@@ -16,6 +16,7 @@ import { env } from '../src/config/env.js';
 import { pool, query } from '../src/db/pool.js';
 import { haversineKm } from '../src/lib/geo.js';
 import { distanceMatrix } from '../src/lib/routing.js';
+import { issuesText } from '../src/lib/vision.js';
 import { storage } from '../src/lib/storage.js';
 import type { UserRole } from '../src/lib/tokens.js';
 import { changeOrderStatus } from '../src/modules/orders/orders.service.js';
@@ -404,7 +405,7 @@ async function main() {
       const key = `proofs/order-${s.id}/demo-${s.number}.jpg`;
       await storage.save(key, image, 'image/jpeg');
       const ai = needsReview
-        ? { isWaybill: true, hasStamp: false, hasSignature: false, addressMatches: false, recognizedAddress: 'м. Київ, вул. Невідома, 1', confidence: 0.12, issues: ['Відсутня печатка вантажоодержувача', 'Відсутній підпис вантажоодержувача', 'Адреса розвантаження не відповідає замовленню'], provider: `gemini:${env.GEMINI_MODEL}` }
+        ? { isWaybill: true, hasStamp: false, hasSignature: false, addressMatches: false, recognizedAddress: 'м. Київ, вул. Невідома, 1', confidence: 0.12, issues: ['no_stamp', 'no_signature', 'address_mismatch'], provider: `gemini:${env.GEMINI_MODEL}` }
         : { isWaybill: true, hasStamp: true, hasSignature: true, addressMatches: true, recognizedAddress: `м. ${s.city}, ${s.address}`, confidence: 0.97, issues: [], provider: `gemini:${env.GEMINI_MODEL}` };
       if (!needsReview) await changeOrderStatus(driver, Number(s.id), 'delivered');
       await query(
@@ -413,9 +414,9 @@ async function main() {
       );
       if (needsReview) {
         await query(
-          `INSERT INTO notifications (user_id, type, title, body, link)
-           SELECT id, 'proof_review', $1, $2, '/proofs' FROM users WHERE role IN ('admin', 'manager')`,
-          [`Фото ТТН ${s.number} потребує перевірки`, ai.issues.join('; ')]
+          `INSERT INTO notifications (user_id, type, title, body, link, params)
+           SELECT id, 'proof_review', $1, $2, '/proofs', $3 FROM users WHERE role IN ('admin', 'manager')`,
+          [`Фото ТТН ${s.number} потребує перевірки`, issuesText(ai.issues), JSON.stringify({ number: s.number, issues: ai.issues })]
         );
       }
     }

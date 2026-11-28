@@ -511,6 +511,32 @@ export const en: Record<string, string> = {
   "Тип": "Type",
   "Об'єм кузова, м³": "Body volume, m³",
 
+  // Problems found by the AI check
+  "Документ не є товарно-транспортною накладною": "The document is not a consignment note",
+  "Відсутня печатка вантажоодержувача": "No consignee stamp",
+  "Відсутній підпис вантажоодержувача": "No consignee signature",
+  "Адреса розвантаження не відповідає замовленню": "The unloading address doesn't match the order",
+  "Документ погано читається": "The document is hard to read",
+  "Автоматична перевірка недоступна": "Automatic check is unavailable",
+  "Не вдалося виконати автоматичну перевірку": "The automatic check failed",
+  "Автоматичну перевірку перервано": "The automatic check was interrupted",
+
+  // Notifications from the server
+  "Новий рейс №{tripId} на {date}": "New trip #{tripId} for {date}",
+  "До рейсу №{tripId} додано замовлення": "Orders added to trip #{tripId}",
+  "{routeName}: замовлень додано {count}": "{routeName}: {count} orders added",
+  "Рейс №{tripId} розпочато": "Trip #{tripId} started",
+  "Рейс №{tripId} завершено": "Trip #{tripId} completed",
+  "Затримка доставки {number}": "Delivery {number} is delayed",
+  "Фото ТТН {number} потребує перевірки": "Waybill photo {number} needs review",
+  "Фото ТТН {number} передано менеджеру": "Waybill photo {number} sent to a manager",
+  "Фото ТТН {number} підтверджено автоматично": "Waybill photo {number} approved automatically",
+  "Доставку зараховано": "The delivery is confirmed",
+  "Фото ТТН {number} підтверджено": "Waybill photo {number} approved",
+  "Фото ТТН {number} відхилено": "Waybill photo {number} rejected",
+  "Фото ТТН потребують перевірки: {count}": "Waybill photos need review: {count}",
+  "Автоматичну перевірку перервано перезапуском сервера": "The automatic check was interrupted by a server restart",
+
   // Pickers
   "Оберіть точку": "Select a point",
   "Спочатку оберіть клієнта": "Select a client first",

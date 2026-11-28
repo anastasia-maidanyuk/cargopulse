@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { api } from '@/lib/api';
 import { formatDateTime } from '@/lib/labels';
+import { notificationText } from '@/lib/notification-text';
 import { toast } from '@/lib/notify';
 import type { AppNotification, NotificationList } from '@/lib/types';
 import { t } from '@/lib/i18n';
@@ -38,7 +39,8 @@ export function NotificationsBell() {
         old ? { items: [item, ...old.items.filter((n) => n.id !== item.id)].slice(0, 30), unread: old.unread + 1 } : old
       );
       for (const key of INVALIDATES[item.type] ?? []) queryClient.invalidateQueries({ queryKey: key });
-      toast('event', item.body ?? undefined, item.title);
+      const text = notificationText(item);
+      toast('event', text.body ?? undefined, text.title);
     });
     // After a reconnect some events may have been missed, so the list is reloaded
     source.addEventListener('open', () => queryClient.invalidateQueries({ queryKey: KEY }));
@@ -96,11 +98,11 @@ export function NotificationsBell() {
                     <Box w={8} h={8} mt={6} style={{ borderRadius: 4, flexShrink: 0 }} bg={n.readAt ? 'transparent' : 'coral.6'} />
                     <div>
                       <Text fz="sm" fw={n.readAt ? 400 : 600}>
-                        {n.title}
+                        {notificationText(n).title}
                       </Text>
-                      {n.body && (
+                      {notificationText(n).body && (
                         <Text fz="xs" c="dimmed" lineClamp={2}>
-                          {n.body}
+                          {notificationText(n).body}
                         </Text>
                       )}
                       <Text fz="xs" c="dimmed" mt={2}>
