@@ -6,9 +6,9 @@ import {
   IconBuildingStore,
   IconChartBar,
   IconChevronDown,
+  IconChevronLeft,
+  IconChevronRight,
   IconLayoutDashboard,
-  IconLayoutSidebarLeftCollapse,
-  IconLayoutSidebarLeftExpand,
   IconLogout,
   IconMenu2,
   IconMapPin,
@@ -144,6 +144,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         <Box
           className="cp-nav"
           h="100%"
+          pos="relative"
           p={10}
           style={{
             background: 'var(--cp-nav-bg)',
@@ -180,26 +181,25 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             );
           })}
         </AppShell.Section>
-        <AppShell.Section visibleFrom="sm">
-          <Tooltip label={compact ? 'Розгорнути меню' : 'Згорнути меню'} position="right" withArrow disabled={!compact}>
-            <NavLink
-              component="button"
-              onClick={() => setCollapsed((c) => !c)}
-              label={compact ? undefined : 'Згорнути меню'}
-              aria-label={compact ? 'Розгорнути меню' : 'Згорнути меню'}
-              aria-expanded={!compact}
-              leftSection={
-                compact ? (
-                  <IconLayoutSidebarLeftExpand size={20} stroke={1.6} />
-                ) : (
-                  <IconLayoutSidebarLeftCollapse size={20} stroke={1.6} />
-                )
-              }
-              style={{ borderRadius: 'var(--mantine-radius-md)', opacity: 0.8 }}
-              styles={compact ? { section: { marginInlineEnd: 0 }, root: { justifyContent: 'center' } } : undefined}
-            />
-          </Tooltip>
-        </AppShell.Section>
+        {/* Round toggle on the right edge of the panel, halfway down: always at hand, takes no menu space */}
+        <Tooltip label={compact ? 'Розгорнути меню' : 'Згорнути меню'} position="right" withArrow>
+          <ActionIcon
+            visibleFrom="sm"
+            onClick={() => setCollapsed((c) => !c)}
+            aria-label={compact ? 'Розгорнути меню' : 'Згорнути меню'}
+            aria-expanded={!compact}
+            radius="xl"
+            size={28}
+            variant="white"
+            color="indigo"
+            pos="absolute"
+            top="50%"
+            right={-14}
+            style={{ transform: 'translateY(-50%)', boxShadow: '0 4px 14px rgba(55, 48, 163, 0.35)', zIndex: 2 }}
+          >
+            {compact ? <IconChevronRight size={16} stroke={2.2} /> : <IconChevronLeft size={16} stroke={2.2} />}
+          </ActionIcon>
+        </Tooltip>
         </Box>
       </AppShell.Navbar>
 
