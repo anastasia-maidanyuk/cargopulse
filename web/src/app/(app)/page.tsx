@@ -10,7 +10,7 @@ export default function HomePage() {
   const router = useRouter();
 
   useEffect(() => {
-    if (user) router.replace(user.role === 'driver' ? '/trips' : '/orders');
+    if (user) router.replace(user.role === 'driver' ? '/trips' : '/dashboard');
   }, [user, router]);
 
   return (

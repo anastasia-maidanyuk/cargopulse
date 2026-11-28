@@ -179,3 +179,34 @@ export async function distanceMatrix(points: GeoPoint[]): Promise<DistanceMatrix
     return haversineMatrix(points);
   }
 }
+
+const osrmGeometry = z.object({
+  code: z.string(),
+  routes: z.array(z.object({ geometry: z.object({ coordinates: z.array(z.tuple([z.number(), z.number()])) }) })).optional(),
+});
+const geometryCache = new Map<string, [number, number][]>();
+
+/**
+ * Line of the route along the roads for drawing on a map, as [latitude, longitude] pairs.
+ * Without the routing service the points are joined by straight lines.
+ */
+export async function routeGeometry(path: GeoPoint[]): Promise<{ line: [number, number][]; source: DistanceSource }> {
+  const straight = path.map((p) => [p.latitude, p.longitude] as [number, number]);
+  if (env.ROUTING_PROVIDER !== 'osrm' || path.length < 2) return { line: straight, source: 'haversine' };
+  const coords = path.map((p) => `${p.longitude.toFixed(6)},${p.latitude.toFixed(6)}`).join(';');
+  const cached = geometryCache.get(coords);
+  if (cached) return { line: cached, source: 'osrm' };
+  try {
+    const url = `${env.OSRM_URL.replace(/\/$/, '')}/route/v1/driving/${coords}?overview=simplified&geometries=geojson&steps=false`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(OSRM_TIMEOUT_MS) });
+    const data = osrmGeometry.parse(await res.json());
+    const line = data.routes?.[0]?.geometry.coordinates.map(([lng, lat]) => [lat, lng] as [number, number]);
+    if (data.code !== 'Ok' || !line?.length) throw new Error(`OSRM: ${data.code}`);
+    if (geometryCache.size >= 300) geometryCache.delete(geometryCache.keys().next().value!);
+    geometryCache.set(coords, line);
+    return { line, source: 'osrm' };
+  } catch (error) {
+    console.error('Route geometry is unavailable, straight lines are used', error);
+    return { line: straight, source: 'haversine' };
+  }
+}

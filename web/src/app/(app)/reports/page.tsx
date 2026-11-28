@@ -1,14 +1,28 @@
 'use client';
 
 import { BarChart } from '@mantine/charts';
-import { Button, Card, Group, Menu, Paper, SegmentedControl, SimpleGrid, Skeleton, Tabs, Text, Title } from '@mantine/core';
+import { Button, Group, Menu, Paper, SegmentedControl, SimpleGrid, Skeleton, Tabs, Text, Title } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
-import { IconChevronDown, IconDownload, IconFileSpreadsheet, IconFileTypePdf } from '@tabler/icons-react';
+import {
+  IconChevronDown,
+  IconCircleCheck,
+  IconClockExclamation,
+  IconDownload,
+  IconFileSpreadsheet,
+  IconFileTypePdf,
+  IconGauge,
+  IconPackage,
+  IconPackageExport,
+  IconRoad,
+  IconTruckDelivery,
+  IconWeight,
+} from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { type Column, DataTable } from '@/components/data-table';
 import { PageHeader } from '@/components/page-header';
+import { StatCard, type StatColor } from '@/components/stat-card';
 import { TripStatusBadge } from '@/components/status-badge';
 import { api, downloadFile } from '@/lib/api';
 import { formatDate, formatDateTime, formatNumber, VEHICLE_STATUS } from '@/lib/labels';
@@ -119,15 +133,16 @@ export default function ReportsPage() {
   };
 
   const s = summary.data;
-  const cards = [
-    { label: 'Замовлень', value: s && formatNumber(s.ordersTotal), hint: s && `скасовано ${s.cancelled}` },
-    { label: 'Доставлено', value: s && formatNumber(s.delivered), hint: s && `з них вчасно ${s.deliveredOnTime}` },
-    { label: 'Доставлено вчасно', value: s && percent(s.onTimeRate), hint: 'без жодної затримки' },
-    { label: 'Вага вантажу', value: s && `${formatNumber(s.totalWeightKg)} кг`, hint: 'без скасованих' },
-    { label: 'Рейсів', value: s && formatNumber(s.tripsTotal), hint: s && `завершено ${s.tripsCompleted}` },
-    { label: 'Пробіг', value: s && `${formatNumber(s.distanceKm)} км`, hint: 'за всіма рейсами' },
-    { label: 'Сер. завантаження авто', value: s && percent(s.avgLoadPercent), hint: 'вага / вантажопідйомність' },
-    { label: 'Затримано зараз', value: s && formatNumber(s.byStatus.delayed ?? 0), hint: 'потребують уваги' },
+  const icon = (I: typeof IconPackage) => <I size={22} stroke={1.7} />;
+  const cards: { label: string; value: string | undefined; hint: string | undefined; color: StatColor; icon: React.ReactNode }[] = [
+    { label: 'Замовлень', value: s && formatNumber(s.ordersTotal), hint: s && `скасовано ${s.cancelled}`, color: 'indigo', icon: icon(IconPackage) },
+    { label: 'Доставлено', value: s && formatNumber(s.delivered), hint: s && `з них вчасно ${s.deliveredOnTime}`, color: 'sky', icon: icon(IconPackageExport) },
+    { label: 'Доставлено вчасно', value: s && percent(s.onTimeRate), hint: 'без жодної затримки', color: 'emerald', icon: icon(IconCircleCheck) },
+    { label: 'Вага вантажу', value: s && `${formatNumber(s.totalWeightKg)} кг`, hint: 'без скасованих', color: 'violet', icon: icon(IconWeight) },
+    { label: 'Рейсів', value: s && formatNumber(s.tripsTotal), hint: s && `завершено ${s.tripsCompleted}`, color: 'coral', icon: icon(IconTruckDelivery) },
+    { label: 'Пробіг', value: s && `${formatNumber(s.distanceKm)} км`, hint: 'за всіма рейсами', color: 'amber', icon: icon(IconRoad) },
+    { label: 'Сер. завантаження авто', value: s && percent(s.avgLoadPercent), hint: 'вага / вантажопідйомність', color: 'sky', icon: icon(IconGauge) },
+    { label: 'Затримано зараз', value: s && formatNumber(s.byStatus.delayed ?? 0), hint: 'потребують уваги', color: 'amber', icon: icon(IconClockExclamation) },
   ];
 
   const chartData =
@@ -216,21 +231,7 @@ export default function ReportsPage() {
 
       <SimpleGrid cols={{ base: 2, md: 4 }} mb="lg">
         {cards.map((c) => (
-          <Card key={c.label} withBorder padding="md">
-            <Text fz="xs" c="dimmed" tt="uppercase" fw={600}>
-              {c.label}
-            </Text>
-            {c.value === undefined ? (
-              <Skeleton h={28} mt={8} w="60%" />
-            ) : (
-              <Text fz={26} fw={700} mt={4} c="var(--cp-strong-text)">
-                {c.value}
-              </Text>
-            )}
-            <Text fz="xs" c="dimmed" mt={2}>
-              {c.hint}
-            </Text>
-          </Card>
+          <StatCard key={c.label} label={c.label} value={c.value} hint={c.hint} color={c.color} icon={c.icon} />
         ))}
       </SimpleGrid>
 

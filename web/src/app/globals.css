@@ -5,3 +5,39 @@ body {
 .clickable-row {
   cursor: pointer;
 }
+
+/* Gradient side menu: light text on indigo, as in the bright dashboard style */
+.cp-nav .mantine-NavLink-root {
+  color: rgba(255, 255, 255, 0.82);
+  border-radius: 12px;
+}
+.cp-nav .mantine-NavLink-root:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+}
+.cp-nav .mantine-NavLink-root[data-active] {
+  background: rgba(255, 255, 255, 0.2) !important;
+  color: #fff !important;
+  font-weight: 600;
+}
+.cp-nav .mantine-NavLink-label {
+  font-size: 14px;
+}
+
+/* Map tiles in the dark theme: dimmed and inverted so the map doesn't glare */
+[data-mantine-color-scheme='dark'] .cp-map .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(200deg) brightness(0.85) contrast(0.9);
+}
+.cp-map .leaflet-container {
+  background: var(--cp-muted);
+  font-family: inherit;
+}
+
+/* Dispatcher page: attention and trips on the left, the map on the right; one column on small screens */
+.cp-dispatch-grid {
+  grid-template-columns: 1fr;
+}
+@media (min-width: 62em) {
+  .cp-dispatch-grid {
+    grid-template-columns: 400px 1fr;
+  }
+}

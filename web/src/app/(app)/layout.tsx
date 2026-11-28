@@ -1,11 +1,12 @@
 'use client';
 
-import { ActionIcon, AppShell, Avatar, Center, Group, Loader, Menu, NavLink, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { ActionIcon, AppShell, Avatar, Box, Center, Group, Loader, Menu, NavLink, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { useDisclosure, useLocalStorage } from '@mantine/hooks';
 import {
   IconBuildingStore,
   IconChartBar,
   IconChevronDown,
+  IconLayoutDashboard,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
   IconLogout,
@@ -39,6 +40,7 @@ interface NavItem {
 }
 
 const NAV: NavItem[] = [
+  { href: '/dashboard', label: 'Диспетчерська', icon: IconLayoutDashboard, roles: ['admin', 'manager'] },
   { href: '/orders', label: 'Замовлення', icon: IconPackage, roles: ['admin', 'manager', 'driver'] },
   { href: '/trips', label: 'Рейси', icon: IconTruckDelivery, roles: ['admin', 'manager', 'driver'] },
   { href: '/proofs', label: 'Фото ТТН', icon: IconPhotoCheck, roles: ['admin', 'manager'] },
@@ -79,10 +81,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <AppShell
       header={{ height: 64 }}
-      navbar={{ width: { base: 240, sm: compact ? 72 : 240 }, breakpoint: 'sm', collapsed: { mobile: !opened } }}
+      navbar={{ width: { base: 260, sm: compact ? 88 : 260 }, breakpoint: 'sm', collapsed: { mobile: !opened } }}
       padding={{ base: 'md', sm: 'lg' }}
     >
-      <AppShell.Header px="md">
+      <AppShell.Header px="md" withBorder={false} bg="var(--cp-app-bg)">
         <Group h="100%" justify="space-between" wrap="nowrap">
           <Group gap="sm" wrap="nowrap">
             <ActionIcon
@@ -137,7 +139,20 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </Group>
       </AppShell.Header>
 
-      <AppShell.Navbar p="sm" style={{ transition: 'width 200ms ease' }}>
+      <AppShell.Navbar p="sm" pt={0} withBorder={false} bg="var(--cp-app-bg)" style={{ transition: 'width 200ms ease' }}>
+        {/* Floating gradient panel inside the navbar column */}
+        <Box
+          className="cp-nav"
+          h="100%"
+          p={10}
+          style={{
+            background: 'var(--cp-nav-bg)',
+            borderRadius: 'var(--mantine-radius-xl)',
+            display: 'flex',
+            flexDirection: 'column',
+            boxShadow: '0 12px 30px rgba(55, 48, 163, 0.25)',
+          }}
+        >
         <AppShell.Section grow>
           {items.map((item) => {
             const link = (
@@ -180,12 +195,12 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                   <IconLayoutSidebarLeftCollapse size={20} stroke={1.6} />
                 )
               }
-              c="dimmed"
-              style={{ borderRadius: 'var(--mantine-radius-md)' }}
+              style={{ borderRadius: 'var(--mantine-radius-md)', opacity: 0.8 }}
               styles={compact ? { section: { marginInlineEnd: 0 }, root: { justifyContent: 'center' } } : undefined}
             />
           </Tooltip>
         </AppShell.Section>
+        </Box>
       </AppShell.Navbar>
 
       <AppShell.Main bg="var(--cp-app-bg)">{children}</AppShell.Main>

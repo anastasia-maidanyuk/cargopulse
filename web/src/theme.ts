@@ -58,8 +58,18 @@ export const theme = createTheme({
   fontFamily: 'var(--font-inter), system-ui, sans-serif',
   headings: { fontFamily: 'var(--font-inter), system-ui, sans-serif', fontWeight: '700' },
   defaultRadius: 'md',
+  radius: { lg: '16px', xl: '22px' },
   components: {
-    Paper: { defaultProps: { withBorder: true, radius: 'md' } },
+    // Soft white cards on the lavender background; in the dark theme a thin border instead of a shadow
+    Paper: {
+      defaultProps: { withBorder: true, radius: 'lg' },
+      styles: { root: { borderColor: 'var(--cp-card-border)', boxShadow: 'var(--cp-card-shadow)', backgroundColor: 'var(--cp-surface)' } },
+    },
+    Card: {
+      defaultProps: { radius: 'lg' },
+      styles: { root: { borderColor: 'var(--cp-card-border)', boxShadow: 'var(--cp-card-shadow)', backgroundColor: 'var(--cp-surface)' } },
+    },
+    Button: { defaultProps: { radius: 'md' } },
     Badge: {
       defaultProps: { variant: 'light', radius: 'sm' },
       styles: {
@@ -95,10 +105,18 @@ export const theme = createTheme({
 
 /** Colours that differ between the light and the dark scheme; components use them as var(--cp-*). */
 export const cssVariablesResolver: CSSVariablesResolver = () => ({
-  variables: {},
+  // Gradients of the key figure cards and the menu, as in the bright dashboard style
+  variables: {
+    '--cp-grad-indigo': 'linear-gradient(135deg, #6366F1 0%, #4338CA 100%)',
+    '--cp-grad-emerald': 'linear-gradient(135deg, #34D399 0%, #059669 100%)',
+    '--cp-grad-coral': 'linear-gradient(135deg, #FB7185 0%, #E11D48 100%)',
+    '--cp-grad-amber': 'linear-gradient(135deg, #FBBF24 0%, #D97706 100%)',
+    '--cp-grad-violet': 'linear-gradient(135deg, #A78BFA 0%, #7C3AED 100%)',
+    '--cp-grad-sky': 'linear-gradient(135deg, #38BDF8 0%, #0369A1 100%)',
+  },
   light: {
     '--cp-ink': BRAND.ink,
-    '--cp-app-bg': BRAND.background,
+    '--cp-app-bg': '#EEF0FB',
     '--cp-surface': '#ffffff',
     '--cp-soft': 'var(--mantine-color-indigo-0)',
     '--cp-muted': 'var(--mantine-color-gray-1)',
@@ -108,6 +126,9 @@ export const cssVariablesResolver: CSSVariablesResolver = () => ({
     '--cp-strong-text': 'var(--mantine-color-indigo-9)',
     '--cp-divider': 'var(--mantine-color-gray-2)',
     '--cp-toast-shadow': '0 10px 30px rgba(30, 27, 75, 0.14)',
+    '--cp-card-border': 'transparent',
+    '--cp-card-shadow': '0 8px 28px rgba(79, 70, 229, 0.08)',
+    '--cp-nav-bg': 'linear-gradient(180deg, #4F46E5 0%, #3730A3 100%)',
   },
   dark: {
     '--cp-ink': 'var(--mantine-color-dark-0)',
@@ -121,6 +142,9 @@ export const cssVariablesResolver: CSSVariablesResolver = () => ({
     '--cp-strong-text': '#FFFFFF',
     '--cp-divider': 'var(--mantine-color-dark-5)',
     '--cp-toast-shadow': '0 10px 30px rgba(0, 0, 0, 0.45)',
+    '--cp-card-border': 'var(--mantine-color-dark-5)',
+    '--cp-card-shadow': 'none',
+    '--cp-nav-bg': 'linear-gradient(180deg, #3730A3 0%, #1E1B4B 100%)',
     // Grey badges ("New", "Off") would be almost black on the navy background
     '--mantine-color-gray-light': 'rgba(145, 149, 176, 0.18)',
     '--mantine-color-gray-light-color': 'var(--mantine-color-dark-1)',

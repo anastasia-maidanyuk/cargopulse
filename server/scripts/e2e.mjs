@@ -262,6 +262,14 @@ async function scenario() {
   check(typeof xlsx === 'string' && xlsx.length > 1000, 'Excel export produced');
 
   await admin('DELETE', `/api/clients/${c.id}`, null, 409);
+
+  // Dispatcher page: key figures, problems to act on and today's trips (the scenario trip is in 2030)
+  const dash = await admin('GET', '/api/dashboard');
+  check(
+    dash.kpis && typeof dash.kpis.tripsToday === 'number' && Array.isArray(dash.trips) && dash.attention?.proofs?.total >= 0,
+    'dashboard returns figures, problems and trips'
+  );
+  await drv('GET', '/api/dashboard', null, 403);
 }
 
 let server;

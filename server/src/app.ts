@@ -7,6 +7,7 @@ import { query } from './db/pool.js';
 import { HttpError } from './lib/http-error.js';
 import { authRouter } from './modules/auth/auth.router.js';
 import { clientsRouter } from './modules/clients/clients.router.js';
+import { dashboardRouter } from './modules/dashboard/dashboard.router.js';
 import { documentsRouter } from './modules/documents/documents.router.js';
 import { notificationsRouter } from './modules/notifications/notifications.router.js';
 import { ordersRouter } from './modules/orders/orders.router.js';
@@ -51,6 +52,7 @@ export function createApp() {
   app.use('/api/orders', ordersRouter);
   app.use('/api/trips', tripsRouter);
   app.use('/api/reports', reportsRouter);
+  app.use('/api/dashboard', dashboardRouter);
   app.use('/api/notifications', notificationsRouter);
   app.use('/api', documentsRouter);
   app.use('/api', proofsRouter);

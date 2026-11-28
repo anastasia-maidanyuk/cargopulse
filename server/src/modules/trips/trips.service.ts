@@ -211,6 +211,26 @@ async function findTrip(id: number, db?: Db) {
   return trip;
 }
 
+interface TripStopRow {
+  id: string;
+  number: string;
+  status: string;
+  weightKg: number;
+  volumeM3: number;
+  places: number;
+  comment: string | null;
+  clientName: string;
+  pointId: string;
+  pointName: string;
+  city: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  position: number | null;
+  proofId: string | null;
+  proofStatus: string | null;
+}
+
 export async function getTrip(actor: Actor, id: number) {
   let trip = await findTrip(id);
   if (actor.role === 'driver' && trip.driverId !== actor.id) throw forbidden();
@@ -221,7 +241,7 @@ export async function getTrip(actor: Actor, id: number) {
     await recalcDistance(pool, id);
     trip = await findTrip(id);
   }
-  const orders = await query<{ pointId: string }>(
+  const orders = await query<TripStopRow>(
     `SELECT o.id, o.number, o.status, o.weight_kg AS "weightKg", o.volume_m3 AS "volumeM3", o.places,
             o.comment, c.name AS "clientName", p.id AS "pointId", p.name AS "pointName", p.city, p.address,
             p.latitude, p.longitude, rp.position,
