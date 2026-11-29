@@ -87,7 +87,13 @@ async function actorByChat(chatId: number): Promise<Actor | null> {
 
 const KEYBOARD = [[{ text: '🚚 Мій рейс' }], [{ text: 'ℹ️ Допомога' }]];
 const STOP_ICONS: Record<string, string> = { planned: '🕓', in_transit: '🚚', delivered: '✅', delayed: '⏰', cancelled: '✖️', new: '🕓' };
-const TRIP_STATUS: Record<string, string> = { planned: 'заплановано', in_progress: 'в дорозі', completed: 'завершено', cancelled: 'скасовано' };
+const PROOF_STATUS: Record<string, string> = {
+  pending: 'ТТН перевіряється',
+  needs_review: 'ТТН у менеджера',
+  approved: 'ТТН ✔',
+  rejected: 'ТТН відхилено ✖',
+};
+const TRIP_STATUS: Record<string, string> ={ planned: 'заплановано', in_progress: 'в дорозі', completed: 'завершено', cancelled: 'скасовано' };
 
 const time = (iso: string | null) =>
   iso ? new Intl.DateTimeFormat('uk-UA', { timeZone: 'Europe/Kyiv', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) : '—';
@@ -121,8 +127,7 @@ function tripCard(trip: Trip): { text: string; keyboard: InlineKeyboard } {
   stops.forEach((o, i) => {
     lines.push(`${STOP_ICONS[o.status] ?? '•'} <b>${i + 1}. ${escapeHtml(o.pointName)}</b> — ${escapeHtml(o.address)}`);
     const details = [`${o.number}`, `${o.weightKg} кг`, `прибуття ≈ ${time(o.plannedArrivalAt)}`];
-    if (o.proofStatus === 'approved') details.push('ТТН ✔');
-    else if (o.proofStatus) details.push('ТТН на перевірці');
+    if (o.proofStatus) details.push(PROOF_STATUS[o.proofStatus] ?? o.proofStatus);
     lines.push(`    ${details.join(' · ')}`);
     if (o.outageAtArrival) lines.push(`    ⚡ <b>Немає світла під час прибуття</b> (${hours(o.outagePeriods)})`);
     else if (o.outagePeriods.length) lines.push(`    ⚡ Відключення: ${hours(o.outagePeriods)}`);
