@@ -283,7 +283,8 @@ function StopRow({
   return (
     <Paper px="md" py="sm">
       <Group justify="space-between" wrap="wrap" gap="sm">
-        <Group gap="sm" wrap="nowrap" style={{ minWidth: 0, flex: 1 }}>
+        {/* At least 260 px for the stop text: on a phone the buttons wrap below it instead of squeezing it */}
+        <Group gap="sm" wrap="nowrap" style={{ minWidth: 0, flex: '1 1 260px' }}>
           <ThemeIcon radius="xl" size={32} variant={icon ? 'light' : 'filled'} color={icon ? 'gray' : 'indigo'}>
             {icon ?? <Text fz="sm" fw={700}>{index}</Text>}
           </ThemeIcon>
