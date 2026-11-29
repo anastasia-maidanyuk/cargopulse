@@ -19,7 +19,7 @@ const ADMIN = { email: 'e2e-admin@cargopulse.local', password: 'E2eAdmin12345' }
 const STORAGE_DIR = 'storage-e2e';
 // AI check and road routing are disabled so the scenario is deterministic and needs no network:
 // every photo goes to manual review, distances are straight lines
-const env = { ...process.env, DATABASE_URL: e2eUrl, PORT: String(PORT), SEED_ADMIN_EMAIL: ADMIN.email, SEED_ADMIN_PASSWORD: ADMIN.password, GEMINI_API_KEY: '', ROUTING_PROVIDER: 'haversine', SERVICE_MINUTES_PER_STOP: '15', STORAGE_DIR, ALERTS_API_TOKEN: '', TELEGRAM_BOT_TOKEN: 'e2e-token', TELEGRAM_BOT_USERNAME: '', TELEGRAM_API_URL: 'http://127.0.0.1:4101' };
+const env = { ...process.env, DATABASE_URL: e2eUrl, PORT: String(PORT), SEED_ADMIN_EMAIL: ADMIN.email, SEED_ADMIN_PASSWORD: ADMIN.password, GEMINI_API_KEY: '', ROUTING_PROVIDER: 'haversine', SERVICE_MINUTES_PER_STOP: '15', STORAGE_DIR, ALERTS_API_TOKEN: '', SMTP_HOST: '', TELEGRAM_BOT_TOKEN: 'e2e-token', TELEGRAM_BOT_USERNAME: '', TELEGRAM_API_URL: 'http://127.0.0.1:4101' };
 
 /**
  * Fake Telegram Bot API on port 4101: the bot of the API under test polls it for updates, and every
