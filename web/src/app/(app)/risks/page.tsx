@@ -51,8 +51,9 @@ function AlertsSection() {
   }
 
   const activeSet = new Set(data.active.map((a) => a.region));
-  // Regions where the company works come first, then any region with an alert switched on
-  const shown = [...new Set([...data.relevantRegions, ...data.active.map((a) => a.region)])];
+  // Regions where the company works are listed one by one; alerts elsewhere are named in one line
+  const shown = data.relevantRegions;
+  const others = data.active.map((a) => a.region).filter((r) => !shown.includes(r));
 
   return (
     <Paper p="md">
@@ -100,21 +101,27 @@ function AlertsSection() {
                     </Text>
                   </div>
                 </Group>
-                <Switch
-                  color="red"
-                  checked={on}
-                  disabled={toggle.isPending}
-                  onChange={(e) => toggle.mutate({ region: r, active: e.currentTarget.checked })}
-                  aria-label={on ? t('Завершити тривогу') : t('Оголосити тривогу')}
-                />
+                {/* With real data alerts come and go by themselves; switches are only for the demo mode */}
+                {data.mode === 'demo' && (
+                  <Switch
+                    color="red"
+                    checked={on}
+                    disabled={toggle.isPending}
+                    onChange={(e) => toggle.mutate({ region: r, active: e.currentTarget.checked })}
+                    aria-label={on ? t('Завершити тривогу') : t('Оголосити тривогу')}
+                  />
+                )}
               </Group>
             );
           })}
-          <Text fz="xs" c="dimmed" mt={4}>
-            {data.mode === 'api'
-              ? t('Ручне вмикання потрібне, лише якщо сервіс alerts.in.ua недоступний')
-              : t('Щоб отримувати справжні тривоги, додайте ALERTS_API_TOKEN у налаштування сервера')}
-          </Text>
+          {others.length > 0 && (
+            <Text fz="xs" c="dimmed" mt={4}>
+              {t('Тривога також в інших областях: {regions}', { regions: others.map(regionName).join(', ') })}
+            </Text>
+          )}
+          {data.mode === 'demo' && (
+            <Text fz="xs" c="dimmed" mt={4}>{t('Щоб отримувати справжні тривоги, додайте ALERTS_API_TOKEN у налаштування сервера')}</Text>
+          )}
         </Stack>
 
         <Stack gap={8}>

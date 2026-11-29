@@ -568,7 +568,7 @@ export const en: Record<string, string> = {
   "Тривоги немає": "No alert",
   "Завершити тривогу": "End the alert",
   "Оголосити тривогу": "Declare an alert",
-  "Ручне вмикання потрібне, лише якщо сервіс alerts.in.ua недоступний": "Switch alerts on by hand only if alerts.in.ua is unavailable",
+  "Тривога також в інших областях: {regions}": "Alerts in other regions too: {regions}",
   "Щоб отримувати справжні тривоги, додайте ALERTS_API_TOKEN у налаштування сервера": "To receive real alerts, add ALERTS_API_TOKEN to the server settings",
   "Історія": "History",
   "Тривог ще не було": "No alerts yet",
