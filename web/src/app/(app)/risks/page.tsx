@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Box, Button, Center, Group, Loader, Paper, ScrollArea, Select, SimpleGrid, Stack, Switch, Table, Text, ThemeIcon, Title } from '@mantine/core';
+import { Badge, Box, Button, Center, Group, Loader, Paper, ScrollArea, SimpleGrid, Stack, Switch, Table, Text, ThemeIcon, Title } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { IconAlertTriangle, IconBoltOff, IconCopy, IconPlugConnected, IconShieldCheck } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { api } from '@/lib/api';
 import { t } from '@/lib/i18n';
-import { formatDateTime, formatDuration, regionName, regionOptions } from '@/lib/labels';
+import { formatDateTime, formatDuration, regionName } from '@/lib/labels';
 import { notifyError, toast } from '@/lib/notify';
 import type { AlertsState, OutageSchedule } from '@/lib/types';
 
@@ -31,7 +31,6 @@ export default function RisksPage() {
 
 function AlertsSection() {
   const queryClient = useQueryClient();
-  const [region, setRegion] = useState<string | null>(null);
   const { data, isLoading } = useQuery({ queryKey: ['alerts'], queryFn: () => api<AlertsState>('/alerts'), refetchInterval: 30_000 });
   const toggle = useMutation({
     mutationFn: (body: { region: string; active: boolean }) => api<AlertsState>('/alerts/manual', { method: 'POST', body }),
@@ -111,27 +110,7 @@ function AlertsSection() {
               </Group>
             );
           })}
-          <Group gap="sm" align="flex-end" mt={4}>
-            <Select
-              label={t('Інший регіон')}
-              placeholder={t('Оберіть область')}
-              data={regionOptions().filter((o) => !shown.includes(o.value))}
-              value={region}
-              onChange={setRegion}
-              searchable
-              style={{ flex: 1 }}
-            />
-            <Button
-              color="red"
-              variant="light"
-              disabled={!region}
-              loading={toggle.isPending}
-              onClick={() => region && toggle.mutate({ region, active: true }, { onSuccess: () => setRegion(null) })}
-            >
-              {t('Оголосити тривогу')}
-            </Button>
-          </Group>
-          <Text fz="xs" c="dimmed">
+          <Text fz="xs" c="dimmed" mt={4}>
             {data.mode === 'api'
               ? t('Ручне вмикання потрібне, лише якщо сервіс alerts.in.ua недоступний')
               : t('Щоб отримувати справжні тривоги, додайте ALERTS_API_TOKEN у налаштування сервера')}
