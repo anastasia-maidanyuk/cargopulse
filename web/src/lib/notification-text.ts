@@ -1,5 +1,5 @@
 import { t } from './i18n';
-import { formatDate, issuesText } from './labels';
+import { formatDate, issuesText, regionName } from './labels';
 import type { AppNotification } from './types';
 
 type Params = Record<string, unknown>;
@@ -54,6 +54,13 @@ export function notificationText(n: Pick<AppNotification, 'type' | 'title' | 'bo
         title: t('Фото ТТН потребують перевірки: {count}', { count: str(p.count) }),
         body: t('Автоматичну перевірку перервано перезапуском сервера'),
       };
+    case 'air_alert':
+      return p.active
+        ? {
+            title: t('Повітряна тривога: {region}', { region: regionName(str(p.region)) }),
+            body: p.tripId ? t('Дотримуйтесь правил безпеки, за потреби перечекайте в укритті') : null,
+          }
+        : { title: t('Відбій тривоги: {region}', { region: regionName(str(p.region)) }), body: null };
     default:
       return { title: n.title, body: n.body };
   }

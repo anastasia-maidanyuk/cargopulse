@@ -44,6 +44,16 @@ const envSchema = z
     GEMINI_MODEL: z.string().default('gemini-3.5-flash'),
     // Used when the main model is overloaded or unavailable
     GEMINI_FALLBACK_MODEL: z.string().default('gemini-flash-latest'),
+    // Air-raid alerts from alerts.in.ua; without a token alerts are switched on manually (demo mode)
+    ALERTS_API_TOKEN: z.string().optional(),
+    ALERTS_API_URL: z.url().default('https://api.alerts.in.ua/v1'),
+    ALERTS_POLL_SECONDS: z.coerce.number().int().min(15).max(3600).default(30),
+    // Region of the depot, so alerts there are also reported
+    DEPOT_REGION: z.string().default('м. Київ'),
+    // Telegram bot for drivers; without a token the bot is off
+    TELEGRAM_BOT_TOKEN: z.string().optional(),
+    TELEGRAM_BOT_USERNAME: z.string().optional(),
+    TELEGRAM_API_URL: z.url().default('https://api.telegram.org'),
     SEED_ADMIN_EMAIL: z.email().optional(),
     SEED_ADMIN_PASSWORD: z.string().min(8).optional(),
   })

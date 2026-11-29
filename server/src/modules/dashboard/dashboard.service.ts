@@ -1,6 +1,7 @@
 import { query } from '../../db/pool.js';
 import { routeGeometry } from '../../lib/routing.js';
 import type { UserRole } from '../../lib/tokens.js';
+import { getAlerts } from '../alerts/alerts.service.js';
 import { getSummary } from '../reports/reports.service.js';
 import { depot } from '../routes/routes.service.js';
 import { getTrip } from '../trips/trips.service.js';
@@ -74,7 +75,12 @@ export async function getDashboard(actor: Actor) {
   const [{ today, monthStart }] = await query<{ today: string; monthStart: string }>(
     `SELECT ${TODAY}::text AS today, date_trunc('month', ${TODAY})::date::text AS "monthStart"`
   );
-  const [trips, problems, month] = await Promise.all([todayTrips(actor), attention(), getSummary({ from: monthStart, to: today })]);
+  const [trips, problems, month, alerts] = await Promise.all([
+    todayTrips(actor),
+    attention(),
+    getSummary({ from: monthStart, to: today }),
+    getAlerts(),
+  ]);
   const orders = trips.flatMap((t) => t.orders).filter((o) => o.status !== 'cancelled');
   return {
     date: today,
@@ -89,6 +95,17 @@ export async function getDashboard(actor: Actor) {
       avgLoadMonth: month.avgLoadPercent,
     },
     attention: problems,
+    risks: {
+      alertsMode: alerts.mode,
+      feedError: alerts.feed.error,
+      // Only alerts where the company works; the full map of Ukraine is on the alerts page
+      alerts: alerts.active.filter((a) => alerts.relevantRegions.includes(a.region)),
+      outageStops: trips.flatMap((t) =>
+        t.orders
+          .filter((o) => o.outageAtArrival && o.status !== 'delivered' && o.status !== 'cancelled')
+          .map((o) => ({ tripId: t.id, orderId: o.id, number: o.number, pointName: o.pointName, plannedArrivalAt: o.plannedArrivalAt }))
+      ),
+    },
     trips,
   };
 }

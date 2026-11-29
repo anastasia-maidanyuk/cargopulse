@@ -9,6 +9,8 @@ import { generateForTrip } from '../documents/documents.service.js';
 import { notifyRoles, notifyUsers } from '../notifications/notifications.service.js';
 import { setOrdersStatus } from '../orders/order-status.js';
 import { depot } from '../routes/routes.service.js';
+import { activeRegions, alertMinutes } from '../alerts/alerts.service.js';
+import { hourPeriods, kyivDayHour, outageHours } from '../outages/outages.service.js';
 
 export const TRIP_STATUSES = ['planned', 'in_progress', 'completed', 'cancelled'] as const;
 type TripStatus = (typeof TRIP_STATUSES)[number];
@@ -203,7 +205,7 @@ export async function listTrips(actor: Actor, q: z.infer<typeof tripListSchema>)
 }
 
 async function findTrip(id: number, db?: Db) {
-  const [trip] = await query<{ status: TripStatus; departureAt: string; driverId: string | null; vehicleId: string | null; distanceKm: number | null }>(
+  const [trip] = await query<{ id: string; routeName: string | null; status: TripStatus; departureAt: string; driverId: string | null; vehicleId: string | null; distanceKm: number | null }>(
     `SELECT ${SELECT} FROM ${FROM} WHERE t.id = $1`,
     [id],
     db
@@ -225,6 +227,8 @@ interface TripStopRow {
   pointName: string;
   city: string;
   address: string;
+  region: string | null;
+  outageGroup: string | null;
   latitude: number;
   longitude: number;
   position: number | null;
@@ -245,7 +249,7 @@ export async function getTrip(actor: Actor, id: number) {
   const orders = await query<TripStopRow>(
     `SELECT o.id, o.number, o.status, o.weight_kg AS "weightKg", o.volume_m3 AS "volumeM3", o.places,
             o.comment, c.name AS "clientName", p.id AS "pointId", p.name AS "pointName", p.city, p.address,
-            p.latitude, p.longitude, rp.position,
+            p.region, p.outage_group AS "outageGroup", p.latitude, p.longitude, rp.position,
             lp.id AS "proofId", lp.status AS "proofStatus"
      FROM orders o
      JOIN clients c ON c.id = o.client_id
@@ -259,7 +263,44 @@ export async function getTrip(actor: Actor, id: number) {
     [id]
   );
   const [{ legs }] = await query<{ legs: StoredLeg[] | null }>('SELECT route_legs AS legs FROM trips WHERE id = $1', [id]);
-  return { ...trip, depot, ...withArrivalTimes(trip.departureAt, legs, orders) };
+  const [times] = await query<{ startedAt: string | null; finishedAt: string | null }>(
+    'SELECT started_at AS "startedAt", finished_at AS "finishedAt" FROM trips WHERE id = $1',
+    [id]
+  );
+  const timed = withArrivalTimes(trip.departureAt, legs, orders);
+  return {
+    ...trip,
+    ...times,
+    depot,
+    ...timed,
+    orders: await withRisks(timed.orders, trip.departureAt),
+    alertMinutes: await alertMinutes(id),
+  };
+}
+
+/**
+ * Marks stops in a region under air-raid alert right now and stops where the power is scheduled to be off
+ * at the planned arrival (the warehouse may not unload, the terminal and the lift may not work).
+ */
+async function withRisks<T extends { region: string | null; outageGroup: string | null; plannedArrivalAt: string | null }>(
+  orders: T[],
+  departureAt: string
+) {
+  const alerts = await activeRegions();
+  const days = new Map<string, Map<string, number[]>>();
+  return Promise.all(
+    orders.map(async (o) => {
+      const { day, hour } = kyivDayHour(o.plannedArrivalAt ?? departureAt);
+      if (!days.has(day)) days.set(day, await outageHours(day));
+      const hours = (o.outageGroup && days.get(day)!.get(o.outageGroup)) || [];
+      return {
+        ...o,
+        alertActive: o.region != null && alerts.has(o.region),
+        outagePeriods: hourPeriods(hours),
+        outageAtArrival: o.plannedArrivalAt != null && hours.includes(hour),
+      };
+    })
+  );
 }
 
 /** Adds the leg to each stop and the planned arrival; orders to the same point share the stop. */
@@ -310,7 +351,14 @@ export async function changeTripStatus(actor: Actor, id: number, to: TripStatus)
         db
       );
     }
-    await query('UPDATE trips SET status = $2 WHERE id = $1', [id, to], db);
+    await query(
+      `UPDATE trips SET status = $2::trip_status,
+         started_at = CASE WHEN $2::trip_status = 'in_progress' THEN now() ELSE started_at END,
+         finished_at = CASE WHEN $2::trip_status = 'completed' THEN now() ELSE finished_at END
+       WHERE id = $1`,
+      [id, to],
+      db
+    );
   });
   if (actor.role === 'driver' && (to === 'in_progress' || to === 'completed')) {
     await notifyRoles(['admin', 'manager'], {

@@ -16,6 +16,8 @@ export interface MapStop {
   latitude: number;
   longitude: number;
   plannedArrivalAt: string | null;
+  alertActive?: boolean;
+  outageAtArrival?: boolean;
 }
 
 export interface MapTrip {
@@ -33,6 +35,10 @@ const STOP_COLORS: Partial<Record<OrderStatus, string>> = {
   planned: '#94A3B8',
   cancelled: '#EF4444',
 };
+
+// Ring around a stop: air-raid alert in its region, or no power at the planned arrival
+const ALERT_RING = '#E11D48';
+const OUTAGE_RING = '#F59E0B';
 
 /** Depot marker with the first letter of "depot" in the current language. */
 const depotIcon = () =>
@@ -114,8 +120,8 @@ export default function TripsMap({
             center={[s.latitude, s.longitude]}
             radius={selectedId === trip.id ? 9 : 7}
             pathOptions={{
-              color: '#fff',
-              weight: 2,
+              color: s.alertActive ? ALERT_RING : s.outageAtArrival ? OUTAGE_RING : '#fff',
+              weight: s.alertActive || s.outageAtArrival ? 4 : 2,
               fillColor: STOP_COLORS[s.status] ?? '#94A3B8',
               fillOpacity: selectedId !== null && selectedId !== trip.id ? 0.35 : 1,
             }}
@@ -128,6 +134,18 @@ export default function TripsMap({
               <br />
               {s.number}
               {s.plannedArrivalAt ? t(' · прибуття ≈ {plannedArrivalAt}', { plannedArrivalAt: formatTime(s.plannedArrivalAt) }) : ''}
+              {s.alertActive && (
+                <>
+                  <br />
+                  <b style={{ color: ALERT_RING }}>{t('Повітряна тривога в регіоні')}</b>
+                </>
+              )}
+              {s.outageAtArrival && (
+                <>
+                  <br />
+                  <b style={{ color: '#B45309' }}>{t('Під час прибуття за графіком немає світла')}</b>
+                </>
+              )}
             </Tooltip>
           </CircleMarker>
         ))

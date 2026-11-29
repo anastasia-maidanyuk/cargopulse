@@ -13,6 +13,13 @@ export interface NotificationInput {
   params?: Record<string, unknown>;
 }
 
+/** Other delivery channels (the Telegram bot); registered at start-up, so this module doesn't depend on them. */
+type Channel = (userIds: string[], input: NotificationInput) => Promise<void>;
+const channels: Channel[] = [];
+export function addNotificationChannel(channel: Channel) {
+  channels.push(channel);
+}
+
 /** Open SSE connections by user id; a user may have several tabs open. */
 const connections = new Map<string, Set<Response>>();
 const HEARTBEAT_MS = 25_000;
@@ -64,6 +71,8 @@ export async function notifyUsers(userIds: string[], input: NotificationInput, d
     db
   );
   for (const row of rows) push(row.userId, 'notification', { id: row.id, ...input, createdAt: row.createdAt, readAt: null });
+  // A failing channel must not break the action that caused the notification
+  for (const channel of channels) channel(unique, input).catch((error) => console.error('Notification channel failed:', error));
 }
 
 export async function notifyRoles(roles: UserRole[], input: NotificationInput, db: Db = pool) {

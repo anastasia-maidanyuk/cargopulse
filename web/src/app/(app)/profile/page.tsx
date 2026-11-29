@@ -6,6 +6,7 @@ import { IconClockX, IconDeviceMobile, IconMail, IconRefresh, IconShieldOff } fr
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { PageHeader } from '@/components/page-header';
+import { TelegramCard } from '@/components/telegram-card';
 import { api } from '@/lib/api';
 import { ROLE_LABELS } from '@/lib/labels';
 import { notifyError, notifySuccess } from '@/lib/notify';
@@ -266,6 +267,7 @@ export default function ProfilePage() {
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
         <TwoFactorCard />
         <PasswordCard />
+        <TelegramCard role={user.role} />
       </SimpleGrid>
     </>
   );

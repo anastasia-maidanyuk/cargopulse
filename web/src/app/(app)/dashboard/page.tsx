@@ -3,6 +3,7 @@
 import { Badge, Box, Button, Center, Group, Loader, Paper, ScrollArea, SimpleGrid, Stack, Text, ThemeIcon, Title, UnstyledButton } from '@mantine/core';
 import {
   IconAlertTriangle,
+  IconBoltOff,
   IconCircleCheck,
   IconClockExclamation,
   IconMapPinOff,
@@ -24,7 +25,7 @@ import { TripStatusBadge } from '@/components/status-badge';
 import type { MapTrip } from '@/components/trips-map';
 import { api } from '@/lib/api';
 import { formatDate, formatNumber, formatTime, issuesText } from '@/lib/labels';
-import type { OrderStatus, TripDetails } from '@/lib/types';
+import type { ActiveAlert, OrderStatus, TripDetails } from '@/lib/types';
 import { t } from '@/lib/i18n';
 
 // Leaflet needs the browser, so the map is loaded only on the client
@@ -61,6 +62,12 @@ interface Dashboard {
     overloaded: { tripId: string; routeName: string | null; weightKg: number; capacityKg: number }[];
     newOrdersTomorrow: number;
   };
+  risks: {
+    alertsMode: 'api' | 'demo';
+    feedError: string | null;
+    alerts: ActiveAlert[];
+    outageStops: { tripId: string; orderId: string; number: string; pointName: string; plannedArrivalAt: string | null }[];
+  };
   trips: DashboardTrip[];
 }
 
@@ -82,8 +89,18 @@ interface AttentionItem {
   href: string;
 }
 
-function attentionItems(a: Dashboard['attention']): AttentionItem[] {
+function attentionItems(a: Dashboard['attention'], risks: Dashboard['risks']): AttentionItem[] {
   const items: AttentionItem[] = [];
+  for (const o of risks.outageStops) {
+    items.push({
+      key: `outage-${o.orderId}`,
+      color: 'yellow',
+      icon: <IconBoltOff size={18} />,
+      title: t('Без світла під час прибуття: {number}', { number: o.number }),
+      text: t('{pointName}, прибуття ≈ {time}. Попередьте клієнта або змініть порядок зупинок', { pointName: o.pointName, time: formatTime(o.plannedArrivalAt) }),
+      href: `/trips/${o.tripId}`,
+    });
+  }
   for (const p of a.proofs.items) {
     items.push({
       key: `proof-${p.id}`,
@@ -156,7 +173,7 @@ export default function DashboardPage() {
   }
 
   const k = data.kpis;
-  const attention = attentionItems(data.attention);
+  const attention = attentionItems(data.attention, data.risks);
   const mapTrips: MapTrip[] = data.trips.map((trip, i) => {
     const stops = trip.orders.filter((o, idx, all) => all.findIndex((x) => x.pointId === o.pointId) === idx);
     return {
@@ -350,6 +367,8 @@ export default function DashboardPage() {
                 <Legend color="#6366F1" label={t('в дорозі')} />
                 <Legend color="#F59E0B" label={t('затримка')} />
                 <Legend color="#94A3B8" label={t('заплановано')} />
+                {data.risks.alerts.length > 0 && <Legend color="#fff" ring="#E11D48" label={t('тривога')} />}
+                {data.risks.outageStops.length > 0 && <Legend color="#fff" ring="#F59E0B" label={t('без світла')} />}
               </Group>
             </Paper>
             {data.trips.some((trip) => trip.lineSource === 'haversine') && (
@@ -367,10 +386,10 @@ export default function DashboardPage() {
   );
 }
 
-function Legend({ color, label }: { color: string; label: string }) {
+function Legend({ color, label, ring = '#fff' }: { color: string; label: string; ring?: string }) {
   return (
     <Group gap={6} wrap="nowrap">
-      <Box w={10} h={10} style={{ borderRadius: 5, background: color, border: '2px solid #fff' }} />
+      <Box w={10} h={10} style={{ borderRadius: 5, background: color, border: `2px solid ${ring}` }} />
       <Text fz="xs">{label}</Text>
     </Group>
   );

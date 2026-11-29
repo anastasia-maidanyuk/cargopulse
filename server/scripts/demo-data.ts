@@ -8,7 +8,8 @@
 //   - four regular routes whose point order is optimised (road distances from OSRM);
 //   - completed trips and delivered/delayed/cancelled orders for the last DAYS days;
 //   - today's trips (some in progress, with waybill photos, one waiting for review);
-//   - tomorrow's new orders, so trips can be generated live during the demo.
+//   - tomorrow's new orders, so trips can be generated live during the demo;
+//   - air-raid alerts in Kyiv and the region over the period, and the power outage schedule for today and tomorrow.
 // Drivers and the manager get the password from DEMO_DRIVER_PASSWORD.
 import 'dotenv/config';
 import { launch } from 'puppeteer';
@@ -25,6 +26,7 @@ import { changeTripStatus, generateTrips } from '../src/modules/trips/trips.serv
 import bcrypt from 'bcrypt';
 
 const DAYS = 90;
+const OUTAGE_GROUPS = ['1', '2', '3', '4', '5', '6'].flatMap((q) => [`${q}.1`, `${q}.2`]);
 const reset = process.argv.includes('--reset');
 type Actor = { id: string; role: UserRole };
 
@@ -171,7 +173,7 @@ async function backupAndReset() {
     console.log(`Backup: ${file}`);
   }
   await query(`TRUNCATE notifications, delivery_proofs, documents, order_status_history, orders, trips, route_points, routes,
-                delivery_points, clients, vehicles, sessions RESTART IDENTITY CASCADE`);
+                delivery_points, clients, vehicles, sessions, air_alerts, power_outages RESTART IDENTITY CASCADE`);
   await query(`DELETE FROM users WHERE role <> 'admin'`);
   await query(`ALTER SEQUENCE order_number_seq RESTART WITH 1000`);
   if (env.STORAGE_DRIVER === 'local') {
@@ -229,8 +231,9 @@ async function main() {
     clientIds.push(String(clientId));
     for (const [name, address, lat, lng] of c.points) {
       const [{ id }] = await query<{ id: string }>(
-        `INSERT INTO delivery_points (client_id, name, city, address, latitude, longitude) VALUES ($1, $2, 'Київ', $3, $4, $5) RETURNING id`,
-        [clientId, name, address, lat, lng]
+        `INSERT INTO delivery_points (client_id, name, city, address, latitude, longitude, region, outage_group)
+         VALUES ($1, $2, 'Київ', $3, $4, $5, 'м. Київ', $6) RETURNING id`,
+        [clientId, name, address, lat, lng, OUTAGE_GROUPS[points.length % OUTAGE_GROUPS.length]]
       );
       points.push({ id: String(id), clientId: String(clientId), lat, lng });
     }
@@ -238,7 +241,7 @@ async function main() {
   const outside: typeof points = [];
   for (const [clientIndex, name, city, address, lat, lng] of OUTSIDE) {
     const [{ id }] = await query<{ id: string }>(
-      `INSERT INTO delivery_points (client_id, name, city, address, latitude, longitude) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      `INSERT INTO delivery_points (client_id, name, city, address, latitude, longitude, region) VALUES ($1, $2, $3, $4, $5, $6, 'Київська область') RETURNING id`,
       [clientIds[clientIndex], name, city, address, lat, lng]
     );
     outside.push({ id: String(id), clientId: clientIds[clientIndex], lat, lng });
@@ -359,7 +362,44 @@ async function main() {
     }
   }
   for (const [vehicleId, km] of mileage) await query('UPDATE vehicles SET mileage_km = mileage_km + $2 WHERE id = $1', [vehicleId, Math.round(km)]);
+  // Finished trips get their actual start and end: departure, driving and unloading at every stop
+  await query(
+    `UPDATE trips t SET started_at = t.departure_at,
+       finished_at = t.departure_at + make_interval(mins => COALESCE(t.duration_min, 0) + $1 * (SELECT COUNT(*)::int FROM orders o WHERE o.trip_id = t.id))
+     WHERE t.status = 'completed' AND t.started_at IS NULL`,
+    [env.SERVICE_MINUTES_PER_STOP]
+  );
   console.log(`History: ${orderCount} orders over ${DAYS} days`);
+
+  // Air-raid alerts as they came from alerts.in.ua: in Kyiv every one to three days, in the region also between them
+  let alerts = 0;
+  for (let day = DAYS; day >= 1; day--) {
+    for (const region of ['м. Київ', 'Київська область']) {
+      if (rnd() > (region === 'м. Київ' ? 0.45 : 0.6)) continue;
+      const startMin = int(0, 23 * 60);
+      const length = int(15, 190);
+      await query(
+        `INSERT INTO air_alerts (region, source, started_at, ended_at)
+         VALUES ($1, 'api', ($2::date + make_interval(mins => $3)) AT TIME ZONE 'Europe/Kyiv',
+                 ($2::date + make_interval(mins => $3 + $4)) AT TIME ZONE 'Europe/Kyiv')`,
+        [region, kyivDate(-day), startMin, length]
+      );
+      alerts++;
+    }
+  }
+  // Outage schedule for today and tomorrow: every group is without power for one or two blocks of hours
+  for (const [offset, date] of [kyivDate(0), kyivDate(1)].entries()) {
+    for (const [g, group] of OUTAGE_GROUPS.entries()) {
+      const first = 7 + ((g * 2 + offset * 3) % 12);
+      const hours = [first, first + 1, first + 2];
+      if (g % 3 === 0) hours.push((first + 8) % 24, (first + 9) % 24);
+      await query(
+        'INSERT INTO power_outages (outage_group, day, hour) SELECT $1, $2, h FROM unnest($3::smallint[]) AS h ON CONFLICT DO NOTHING',
+        [group, date, hours]
+      );
+    }
+  }
+  console.log(`Risks: ${alerts} air-raid alerts, outage schedule for today and tomorrow`);
 
   // Today: new orders planned into trips through the real service (documents, notifications)
   const today = kyivDate(0);

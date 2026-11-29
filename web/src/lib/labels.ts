@@ -167,3 +167,47 @@ const ISSUE_LABELS = translated<string>({
 /** "no_stamp" -> "No consignee stamp"; the texts of several issues are joined with "; " */
 export const issuesText = (issues: readonly string[] | null | undefined) =>
   (issues ?? []).filter(Boolean).map((i) => (i in ISSUE_LABELS ? ISSUE_LABELS[i] : i)).join('; ');
+
+// Regions as named by alerts.in.ua and stored on delivery points; translated when shown
+const REGIONS = [
+  'Автономна Республіка Крим',
+  'Волинська область',
+  'Вінницька область',
+  'Дніпропетровська область',
+  'Донецька область',
+  'Житомирська область',
+  'Закарпатська область',
+  'Запорізька область',
+  'Івано-Франківська область',
+  'м. Київ',
+  'Київська область',
+  'Кіровоградська область',
+  'Луганська область',
+  'Львівська область',
+  'Миколаївська область',
+  'Одеська область',
+  'Полтавська область',
+  'Рівненська область',
+  'м. Севастополь',
+  'Сумська область',
+  'Тернопільська область',
+  'Харківська область',
+  'Херсонська область',
+  'Хмельницька область',
+  'Черкаська область',
+  'Чернівецька область',
+  'Чернігівська область',
+];
+
+export const regionName = (region: string | null | undefined) => (!region ? '—' : REGIONS.includes(region) ? t(region) : region);
+
+/** Options for a region select, sorted in the current language */
+export const regionOptions = () =>
+  REGIONS.map((value) => ({ value, label: t(value) })).sort((a, b) => a.label.localeCompare(b.label, localeFormats().intl));
+
+/** Outage groups of the power company: 1.1, 1.2 ... 6.2 */
+export const OUTAGE_GROUPS = ['1', '2', '3', '4', '5', '6'].flatMap((q) => [`${q}.1`, `${q}.2`]);
+
+/** {from: 9, to: 12} -> "09:00–12:00" */
+export const formatHours = (periods: { from: number; to: number }[]) =>
+  periods.map((p) => `${String(p.from).padStart(2, '0')}:00–${String(p.to).padStart(2, '0')}:00`).join(', ');

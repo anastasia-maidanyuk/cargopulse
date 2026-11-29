@@ -2,7 +2,7 @@
 
 import { Anchor, Badge, Button, Card, Center, Group, Loader, Paper, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import { modals } from '@mantine/modals';
-import { IconArrowLeft, IconBrandGoogleMaps, IconBuildingWarehouse, IconCheck, IconClock, IconFileText, IconPlayerPlay } from '@tabler/icons-react';
+import { IconAlertTriangle, IconArrowLeft, IconBoltOff, IconBrandGoogleMaps, IconBuildingWarehouse, IconCheck, IconClock, IconFileText, IconPlayerPlay } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -12,9 +12,9 @@ import { ProofStatusBadge, ProofUpload } from '@/components/proof-upload';
 import { OrderStatusBadge, TripStatusBadge } from '@/components/status-badge';
 import { openDocument, TripDocuments, useTripDocuments } from '@/components/trip-documents';
 import { api, ApiError } from '@/lib/api';
-import { DISTANCE_SOURCE_LABELS, formatDateTime, formatDuration, formatNumber, formatTime } from '@/lib/labels';
+import { DISTANCE_SOURCE_LABELS, formatDateTime, formatDuration, formatHours, formatNumber, formatTime, regionName } from '@/lib/labels';
 import { notifyError, notifySuccess } from '@/lib/notify';
-import type { OrderStatus, Proof, TripDetails, TripStatus } from '@/lib/types';
+import type { OrderStatus, Proof, TripDetails, TripStatus, TripStop } from '@/lib/types';
 import { t } from '@/lib/i18n';
 
 function googleMapsUrl(trip: TripDetails) {
@@ -101,6 +101,7 @@ export default function TripPage() {
           </Group>
           <Text c="dimmed" fz="sm" mt={4}>
             {trip.routeName ?? t('Без маршруту')}{' '}{t('· виїзд')}{' '}{formatDateTime(trip.departureAt)}
+            {trip.alertMinutes > 0 && ` · ${t('під тривогою {duration}', { duration: formatDuration(trip.alertMinutes) })}`}
           </Text>
         </div>
         <Group gap="xs">
@@ -182,6 +183,7 @@ export default function TripPage() {
                   ? t('Прибуття ≈ {plannedArrivalAt} · {legDistanceKm} км, {legDurationMin} {value3}', { plannedArrivalAt: formatTime(o.plannedArrivalAt), legDistanceKm: formatNumber(o.legDistanceKm), legDurationMin: formatDuration(o.legDurationMin), value3: i === 0 ? t('від складу') : t('від попередньої зупинки') })
                   : undefined
               }
+              warnings={<StopRisks stop={o} />}
               right={
                 <Group gap="xs" wrap="wrap" justify="flex-end">
                   <OrderStatusBadge status={o.status} />
@@ -217,6 +219,32 @@ export default function TripPage() {
   );
 }
 
+/** Wartime risks at the stop: air-raid alert in its region and the power outage schedule. */
+function StopRisks({ stop }: { stop: TripStop }) {
+  if (!stop.alertActive && stop.outagePeriods.length === 0) return null;
+  return (
+    <Group gap={6} mt={6}>
+      {stop.alertActive && (
+        <Badge color="red" variant="filled" leftSection={<IconAlertTriangle size={12} />}>
+          {t('Тривога: {region}', { region: regionName(stop.region) })}
+        </Badge>
+      )}
+      {stop.outagePeriods.length > 0 && (
+        <Badge
+          color={stop.outageAtArrival ? 'orange' : 'yellow'}
+          variant={stop.outageAtArrival ? 'filled' : 'light'}
+          leftSection={<IconBoltOff size={12} />}
+          style={{ textTransform: 'none' }}
+        >
+          {stop.outageAtArrival
+            ? t('Під час прибуття немає світла: {hours}', { hours: formatHours(stop.outagePeriods) })
+            : t('Відключення: {hours}', { hours: formatHours(stop.outagePeriods) })}
+        </Badge>
+      )}
+    </Group>
+  );
+}
+
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <Card withBorder padding="sm">
@@ -240,6 +268,7 @@ function StopRow({
   title,
   subtitle,
   hint,
+  warnings,
   icon,
   right,
 }: {
@@ -247,6 +276,7 @@ function StopRow({
   title: string;
   subtitle: string;
   hint?: string;
+  warnings?: React.ReactNode;
   icon?: React.ReactNode;
   right?: React.ReactNode;
 }) {
@@ -269,6 +299,7 @@ function StopRow({
                 {hint}
               </Text>
             )}
+            {warnings}
           </div>
         </Group>
         {right}

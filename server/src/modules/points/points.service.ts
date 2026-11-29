@@ -3,6 +3,8 @@ import { query } from '../../db/pool.js';
 import { notFound } from '../../lib/http-error.js';
 import { idParam, pagedQuery, pageQuerySchema, sqlWhere, updateById } from '../../lib/sql.js';
 import { recalcRoutesWithPoint } from '../routes/routes.service.js';
+import { regionSchema } from '../alerts/alerts.service.js';
+import { outageGroupSchema } from '../outages/outages.service.js';
 
 export const pointSchema = z.object({
   clientId: idParam,
@@ -11,6 +13,9 @@ export const pointSchema = z.object({
   address: z.string().trim().min(3).max(255),
   latitude: z.coerce.number().min(-90).max(90),
   longitude: z.coerce.number().min(-180).max(180),
+  // Region for air-raid alerts; when not given it is taken from the city
+  region: regionSchema.optional(),
+  outageGroup: outageGroupSchema.nullable().optional(),
 });
 export const pointUpdateSchema = pointSchema.partial();
 export const pointListSchema = pageQuerySchema.extend({
@@ -22,12 +27,15 @@ export const pointListSchema = pageQuerySchema.extend({
 type PointInput = z.infer<typeof pointSchema>;
 
 const SELECT = `p.id, p.client_id AS "clientId", c.name AS "clientName", p.name, p.city, p.address,
-  p.latitude, p.longitude, rp.route_id AS "routeId", r.name AS "routeName", rp.position,
+  p.latitude, p.longitude, p.region, p.outage_group AS "outageGroup", rp.route_id AS "routeId", r.name AS "routeName", rp.position,
   p.created_at AS "createdAt"`;
 const FROM = `delivery_points p
   JOIN clients c ON c.id = p.client_id
   LEFT JOIN route_points rp ON rp.point_id = p.id
   LEFT JOIN routes r ON r.id = rp.route_id`;
+
+/** Most points are in and around Kyiv; other regions are chosen in the form. */
+const regionByCity = (city: string) => (city.trim().toLowerCase() === 'київ' ? 'м. Київ' : 'Київська область');
 
 export async function listPoints(q: z.infer<typeof pointListSchema>) {
   const where = sqlWhere();
@@ -49,9 +57,9 @@ export async function getPoint(id: number) {
 
 export async function createPoint(data: PointInput) {
   const [{ id }] = await query<{ id: number }>(
-    `INSERT INTO delivery_points (client_id, name, city, address, latitude, longitude)
-     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-    [data.clientId, data.name, data.city, data.address, data.latitude, data.longitude]
+    `INSERT INTO delivery_points (client_id, name, city, address, latitude, longitude, region, outage_group)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+    [data.clientId, data.name, data.city, data.address, data.latitude, data.longitude, data.region ?? regionByCity(data.city), data.outageGroup ?? null]
   );
   return getPoint(id);
 }
@@ -64,6 +72,8 @@ export async function updatePoint(id: number, data: Partial<PointInput>) {
     address: 'address',
     latitude: 'latitude',
     longitude: 'longitude',
+    region: 'region',
+    outageGroup: 'outage_group',
   });
   if (data.latitude !== undefined || data.longitude !== undefined) await recalcRoutesWithPoint(id);
   return getPoint(id);

@@ -3,6 +3,7 @@
 // Usage: npm run test:e2e
 import 'dotenv/config';
 import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
 import { readdir, readFile, rm } from 'node:fs/promises';
 import { generateSync } from 'otplib';
 import pg from 'pg';
@@ -18,7 +19,49 @@ const ADMIN = { email: 'e2e-admin@cargopulse.local', password: 'E2eAdmin12345' }
 const STORAGE_DIR = 'storage-e2e';
 // AI check and road routing are disabled so the scenario is deterministic and needs no network:
 // every photo goes to manual review, distances are straight lines
-const env = { ...process.env, DATABASE_URL: e2eUrl, PORT: String(PORT), SEED_ADMIN_EMAIL: ADMIN.email, SEED_ADMIN_PASSWORD: ADMIN.password, GEMINI_API_KEY: '', ROUTING_PROVIDER: 'haversine', SERVICE_MINUTES_PER_STOP: '15', STORAGE_DIR };
+const env = { ...process.env, DATABASE_URL: e2eUrl, PORT: String(PORT), SEED_ADMIN_EMAIL: ADMIN.email, SEED_ADMIN_PASSWORD: ADMIN.password, GEMINI_API_KEY: '', ROUTING_PROVIDER: 'haversine', SERVICE_MINUTES_PER_STOP: '15', STORAGE_DIR, ALERTS_API_TOKEN: '', TELEGRAM_BOT_TOKEN: 'e2e-token', TELEGRAM_BOT_USERNAME: '', TELEGRAM_API_URL: 'http://127.0.0.1:4101' };
+
+/**
+ * Fake Telegram Bot API on port 4101: the bot of the API under test polls it for updates, and every
+ * message the bot sends is recorded, so the bot is checked without a real Telegram account.
+ */
+const telegram = { updates: [], sent: [], nextUpdateId: 1, nextMessageId: 1 };
+const fakeTelegram = createServer(async (req, res) => {
+  let raw = '';
+  for await (const chunk of req) raw += chunk;
+  const body = raw ? JSON.parse(raw) : {};
+  const ok = (result) => res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ ok: true, result }));
+  if (req.url.startsWith('/file/')) {
+    res.writeHead(200, { 'Content-Type': 'image/png' }).end(await sharp({ create: { width: 600, height: 800, channels: 3, background: '#fff' } }).png().toBuffer());
+    return;
+  }
+  const method = req.url.split('/').pop();
+  if (method === 'getMe') return ok({ id: 1, is_bot: true, first_name: 'CargoPulse', username: 'cp_e2e_bot' });
+  if (method === 'getUpdates') {
+    if (!telegram.updates.length) await new Promise((r) => setTimeout(r, 150));
+    return ok(telegram.updates.splice(0));
+  }
+  if (method === 'getFile') return ok({ file_id: body.file_id, file_path: 'photos/ttn.png' });
+  telegram.sent.push({ method, ...body });
+  return ok({ message_id: telegram.nextMessageId++, chat: { id: body.chat_id, type: 'private' } });
+});
+
+/** Sends an update to the bot as if it came from Telegram and returns what the bot answered. */
+async function tgSend(update) {
+  const before = telegram.sent.length;
+  telegram.updates.push({ update_id: telegram.nextUpdateId++, ...update });
+  // The bot answers once it has handled the update; wait until the answers stop coming
+  let last = -1;
+  for (let i = 0; i < 40 && (telegram.sent.length === before || telegram.sent.length !== last); i++) {
+    last = telegram.sent.length;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  return telegram.sent.slice(before);
+}
+const tgText = (chatId, text) => tgSend({ message: { message_id: 1, chat: { id: chatId, type: 'private' }, from: { id: chatId, first_name: 'Test' }, text } });
+const tgButton = (chatId, data) =>
+  tgSend({ callback_query: { id: String(Math.random()), from: { id: chatId, first_name: 'Test' }, data, message: { message_id: 99, chat: { id: chatId, type: 'private' } } } });
+const textOf = (answers) => answers.map((a) => a.text ?? '').join('\n');
 
 /** Development mailbox of the API: the code from the newest letter to the address */
 async function lastMailCode(to) {
@@ -219,9 +262,66 @@ async function scenario() {
   await drv2('POST', '/api/auth/refresh', null, 401);
   await drv('GET', '/api/auth/me', null, 200);
   driverAuth.password = newPassword;
-  await drv('PATCH', `/api/trips/${tripId}/status`, { status: 'in_progress' });
+  // Telegram bot: the driver links the chat from the profile and works with the trip from Telegram
+  const CHAT = 5550001;
+  const link = await drv('POST', '/api/telegram/link');
+  const startToken = /cp_e2e_bot\?start=([\w-]+)$/.exec(link.url)?.[1];
+  check(Boolean(startToken) && startToken.length === 32, 'one-time Telegram link created');
+  check(textOf(await tgText(CHAT, '/start wrong-token')).includes('недійсне'), 'bot refuses an unknown link');
+  check(textOf(await tgText(CHAT, '🚚 Мій рейс')).includes('Профіль'), 'bot asks an unlinked chat to link first');
+  check(textOf(await tgText(CHAT, `/start ${startToken}`)).includes('Чат під’єднано'), 'chat linked by the deep link');
+  check((await drv('GET', '/api/telegram')).linked === true, 'profile shows the linked chat');
+  check(textOf(await tgText(CHAT + 1, `/start ${startToken}`)).includes('недійсне'), 'link works only once');
+  const card = (await tgText(CHAT, '🚚 Мій рейс')).find((m) => m.method === 'sendMessage');
+  check(
+    card?.text.includes(`Рейс №${tripId}`) && card.text.includes('Оболонь') && card.reply_markup.inline_keyboard[0][0].callback_data === `start:${tripId}`,
+    'bot shows the planned trip with a start button'
+  );
+  const started = await tgButton(CHAT, `start:${tripId}`);
+  check(
+    started.some((m) => m.method === 'answerCallbackQuery' && m.text?.includes('розпочато')) && started.some((m) => m.method === 'editMessageText' && m.text.includes('в дорозі')),
+    'trip started from Telegram'
+  );
+  check((await admin('GET', `/api/trips/${tripId}`)).status === 'in_progress', 'trip status changed by the bot');
+
+  // Wartime risks: power outage at the planned arrival, and a manual air-raid alert in the region of the stops
+  check(points[0].region === 'м. Київ' && lonelyPoint.region === 'Київська область', 'region of a point taken from the city');
+  await admin('PATCH', `/api/points/${points[0].id}`, { outageGroup: '7.1' }, 400);
+  await admin('PATCH', `/api/points/${points[0].id}`, { outageGroup: '3.1' });
+  const stopOf = (t) => t.orders.find((o) => String(o.pointId) === String(points[0].id));
+  const arrivalHour = Number(
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', hour: '2-digit', hourCycle: 'h23' }).format(new Date(stopOf(trip).plannedArrivalAt))
+  );
+  await drv('PUT', '/api/outages', { date, group: '3.1', hours: [arrivalHour] }, 403);
+  await admin('PUT', '/api/outages', { date, group: '3.1', hours: [25] }, 400);
+  const schedule = await admin('PUT', '/api/outages', { date, group: '3.1', hours: [arrivalHour, arrivalHour] });
+  check(schedule.groups.length === 12 && schedule.groups.find((g) => g.group === '3.1').points === 1, 'outage schedule saved by group');
+  const withOutage = await drv('GET', `/api/trips/${tripId}`);
+  check(
+    stopOf(withOutage).outageAtArrival === true && stopOf(withOutage).outagePeriods[0].from === arrivalHour && withOutage.orders.filter((o) => o.outageAtArrival).length === 1,
+    'stop warned about power outage at the planned arrival'
+  );
+  const copied = await admin('POST', '/api/outages/copy', { from: date, to: '2030-01-16' });
+  check(copied.groups.find((g) => g.group === '3.1').hours.join() === String(arrivalHour), 'outage schedule copied to another day');
+
+  await admin('POST', '/api/alerts/manual', { region: 'Марс', active: true }, 400);
+  await drv('POST', '/api/alerts/manual', { region: 'м. Київ', active: true }, 403);
+  const alertOn = await admin('POST', '/api/alerts/manual', { region: 'м. Київ', active: true });
+  check(alertOn.mode === 'demo' && alertOn.active.some((a) => a.region === 'м. Київ'), 'alert switched on by hand in demo mode');
+  check((await drv('GET', `/api/trips/${tripId}`)).orders.every((o) => o.alertActive === true), 'stops in the alert region marked');
+  const alertNote = (await drv('GET', '/api/notifications')).items.find((n) => n.type === 'air_alert');
+  check(
+    alertNote?.params?.region === 'м. Київ' && alertNote.params.active === true && String(alertNote.params.tripId) === String(tripId),
+    'driver on the trip notified about the alert'
+  );
+  const alertOff = await admin('POST', '/api/alerts/manual', { region: 'м. Київ', active: false });
+  check(alertOff.active.length === 0 && alertOff.history[0].region === 'м. Київ' && alertOff.history[0].endedAt, 'alert ended and kept in history');
+  check((await drv('GET', `/api/trips/${tripId}`)).orders.every((o) => o.alertActive === false), 'stop marks removed after the alert');
   await drv('PATCH', `/api/orders/${orders[0].id}/status`, { status: 'delivered' });
-  await drv('PATCH', `/api/orders/${orders[1].id}/status`, { status: 'delayed' });
+  const delayed = await tgButton(CHAT, `delay:${orders[1].id}`);
+  check(delayed.some((m) => m.method === 'answerCallbackQuery' && m.text?.includes('затримка')), 'delay reported from Telegram');
+  check((await admin('GET', `/api/orders/${orders[1].id}`)).status === 'delayed', 'order delayed by the bot');
+  check(textOf(await tgButton(CHAT + 1, `deliver:${orders[1].id}`)).includes('не під’єднано'), 'buttons of an unlinked chat are refused');
 
   const docs = await admin('POST', `/api/trips/${tripId}/documents`, null, 201);
   check(docs.length === 4 && docs.filter((d) => d.type === 'waybill').length === 3, 'trip sheet and 3 waybills generated');
@@ -255,8 +355,21 @@ async function scenario() {
   await admin('PATCH', '/api/notifications/read-all', null, 204);
   check((await admin('GET', '/api/notifications')).unread === 0, 'all notifications marked read');
 
+  check(
+    telegram.sent.some((m) => m.method === 'sendMessage' && String(m.chat_id) === String(CHAT) && m.text.includes('Фото ТТН') && m.text.includes('підтверджено')),
+    'driver notified in Telegram about the photo decision'
+  );
+  // Photo of a waybill sent to the bot goes through the same checks as from the web
+  check(textOf(await tgButton(CHAT, `photo:${orders[0].id}`)).includes(orders[0].number), 'bot asks for the waybill photo');
+  const photoAnswer = textOf(
+    await tgSend({ message: { message_id: 2, chat: { id: CHAT, type: 'private' }, photo: [{ file_id: 'small', width: 90, height: 120 }, { file_id: 'big', width: 600, height: 800 }] } })
+  );
+  check(photoAnswer.includes('отримано'), 'waybill photo accepted from Telegram');
+  check((await admin('GET', `/api/orders/${orders[0].id}/proofs`)).length === 1, 'photo from Telegram stored as a proof');
+
   const done = await drv('PATCH', `/api/trips/${tripId}/status`, { status: 'completed' });
   check(done.orders.filter((o) => o.status === 'delayed').length === 1, 'undelivered orders become delayed');
+  check(done.startedAt && done.finishedAt && Date.parse(done.finishedAt) >= Date.parse(done.startedAt) && done.alertMinutes >= 0, 'trip start, end and time under alerts recorded');
 
   const history = (await admin('GET', `/api/orders/${orders[0].id}`)).history.map((h) => h.toStatus).join('>');
   check(history === 'new>planned>in_transit>delivered', `status history ${history}`);
@@ -277,11 +390,17 @@ async function scenario() {
     dash.kpis && typeof dash.kpis.tripsToday === 'number' && Array.isArray(dash.trips) && dash.attention?.proofs?.total >= 0,
     'dashboard returns figures, problems and trips'
   );
+  check(dash.risks?.alertsMode === 'demo' && Array.isArray(dash.risks.alerts) && Array.isArray(dash.risks.outageStops), 'dashboard shows alerts and outages');
   await drv('GET', '/api/dashboard', null, 403);
+
+  const unlinked = await drv('DELETE', '/api/telegram/link');
+  check(unlinked.linked === false, 'Telegram chat unlinked from the profile');
+  check(textOf(await tgText(CHAT, '/trip')).includes('Профіль'), 'unlinked chat no longer works with trips');
 }
 
 let server;
 try {
+  await new Promise((r) => fakeTelegram.listen(4101, '127.0.0.1', r));
   await adminQuery(`DROP DATABASE IF EXISTS ${E2E_DB}`);
   await adminQuery(`CREATE DATABASE ${E2E_DB}`);
   await run('npx', ['tsx', 'src/db/migrate.ts']);
@@ -300,6 +419,7 @@ try {
   }
   await adminQuery(`DROP DATABASE IF EXISTS ${E2E_DB} WITH (FORCE)`).catch(() => {});
   await rm(STORAGE_DIR, { recursive: true, force: true });
+  fakeTelegram.close();
   console.log(`\n${passed} passed, ${failures} failed`);
   process.exit(failures ? 1 : 0);
 }

@@ -29,6 +29,10 @@ export interface DeliveryPoint {
   address: string;
   latitude: number;
   longitude: number;
+  /** Region for air-raid alerts, e.g. "м. Київ" */
+  region: string | null;
+  /** Outage group of the power company, e.g. "3.1" */
+  outageGroup: string | null;
   routeId: string | null;
   routeName: string | null;
   position: number | null;
@@ -174,12 +178,44 @@ export interface TripStop {
   legDistanceKm: number | null;
   legDurationMin: number | null;
   plannedArrivalAt: string | null;
+  region: string | null;
+  outageGroup: string | null;
+  /** The region of the stop is under air-raid alert right now */
+  alertActive: boolean;
+  /** Hours without power for the stop's outage group on the day of arrival, as [from, to) periods */
+  outagePeriods: { from: number; to: number }[];
+  outageAtArrival: boolean;
 }
 
 export interface TripDetails extends Trip {
   depot: { latitude: number; longitude: number };
   orders: TripStop[];
   plannedReturnAt: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  /** Minutes of the trip spent under alerts in the regions of its stops */
+  alertMinutes: number;
+}
+
+export interface ActiveAlert {
+  region: string;
+  startedAt: string;
+  sources: ('api' | 'manual')[];
+}
+
+export interface AlertsState {
+  /** api: alerts come from alerts.in.ua; demo: switched on by hand */
+  mode: 'api' | 'demo';
+  feed: { lastSyncAt: string | null; error: string | null };
+  regions: string[];
+  relevantRegions: string[];
+  active: ActiveAlert[];
+  history: { id: string; region: string; source: 'api' | 'manual'; startedAt: string; endedAt: string | null; durationMin: number }[];
+}
+
+export interface OutageSchedule {
+  date: string;
+  groups: { group: string; hours: number[]; points: number }[];
 }
 
 export interface GenerateTripsResult {

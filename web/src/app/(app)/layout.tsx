@@ -4,6 +4,7 @@ import { ActionIcon, AppShell, Avatar, Box, Center, Group, Loader, Menu, NavLink
 import { useDisclosure, useLocalStorage } from '@mantine/hooks';
 import {
   IconBuildingStore,
+  IconShieldExclamation,
   IconChartBar,
   IconChevronDown,
   IconChevronLeft,
@@ -26,6 +27,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
 import { useAuth } from '@/components/auth-provider';
+import { AlertsBanner } from '@/components/alerts-banner';
 import { ColorSchemeToggle } from '@/components/color-scheme-toggle';
 import { LanguageSwitch } from '@/components/language-switch';
 import { Logo } from '@/components/logo';
@@ -49,6 +51,7 @@ const navItems = (): NavItem[] => [
   { href: '/proofs', label: t('Фото ТТН'), icon: IconPhotoCheck, roles: ['admin', 'manager'] },
   { href: '/routes', label: t('Маршрути'), icon: IconRoute, roles: ['admin', 'manager'] },
   { href: '/reports', label: t('Звіти'), icon: IconChartBar, roles: ['admin', 'manager'] },
+  { href: '/risks', label: t('Тривоги й світло'), icon: IconShieldExclamation, roles: ['admin', 'manager'] },
   { href: '/clients', label: t('Клієнти'), icon: IconBuildingStore, roles: ['admin', 'manager'] },
   { href: '/points', label: t('Точки доставки'), icon: IconMapPin, roles: ['admin', 'manager'] },
   { href: '/vehicles', label: t('Транспорт'), icon: IconTruck, roles: ['admin', 'manager'] },
@@ -211,7 +214,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </Box>
       </AppShell.Navbar>
 
-      <AppShell.Main bg="var(--cp-app-bg)">{children}</AppShell.Main>
+      <AppShell.Main bg="var(--cp-app-bg)">
+        <AlertsBanner />
+        {children}
+      </AppShell.Main>
     </AppShell>
   );
 }

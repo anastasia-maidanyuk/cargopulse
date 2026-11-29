@@ -1,6 +1,6 @@
 'use client';
 
-import { Anchor, Badge, Button, Group, Modal, NumberInput, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { Anchor, Badge, Button, Group, Modal, NumberInput, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { IconPlus } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -12,6 +12,7 @@ import { RowActions } from '@/components/row-actions';
 import { SearchInput } from '@/components/search-input';
 import { useCrud } from '@/hooks/use-crud';
 import { usePagedList } from '@/hooks/use-paged-list';
+import { OUTAGE_GROUPS, regionName, regionOptions } from '@/lib/labels';
 import { notifyError, notifySuccess } from '@/lib/notify';
 import type { DeliveryPoint } from '@/lib/types';
 import { t } from '@/lib/i18n';
@@ -39,7 +40,19 @@ export default function PointsPage() {
         </div>
       ),
     },
-    { key: 'city', title: t('Місто'), render: (p) => p.city },
+    {
+      key: 'city',
+      title: t('Місто'),
+      render: (p) => (
+        <div>
+          <Text fz="sm">{p.city}</Text>
+          <Text fz="xs" c="dimmed">
+            {regionName(p.region)}
+            {p.outageGroup ? ` · ${t('черга {group}', { group: p.outageGroup })}` : ''}
+          </Text>
+        </div>
+      ),
+    },
     { key: 'address', title: t('Адреса'), render: (p) => p.address },
     {
       key: 'coords',
@@ -131,6 +144,8 @@ function PointForm({ point, defaultClientId, onDone }: { point: DeliveryPoint | 
       address: point?.address ?? '',
       latitude: point?.latitude ?? ('' as number | ''),
       longitude: point?.longitude ?? ('' as number | ''),
+      region: point?.region ?? (null as string | null),
+      outageGroup: point?.outageGroup ?? (null as string | null),
     },
     validate: {
       clientId: (v) => (v ? null : t('Оберіть клієнта')),
@@ -142,7 +157,9 @@ function PointForm({ point, defaultClientId, onDone }: { point: DeliveryPoint | 
     },
   });
 
-  const submit = form.onSubmit((values) => {
+  const submit = form.onSubmit(({ region, ...rest }) => {
+    // Without a region the server takes it from the city
+    const values = { ...rest, region: region ?? undefined };
     const options = {
       onSuccess: () => {
         notifySuccess(point ? t('Зміни збережено') : t('Точку додано'));
@@ -164,6 +181,22 @@ function PointForm({ point, defaultClientId, onDone }: { point: DeliveryPoint | 
           <TextInput label={t('Адреса')} withAsterisk {...form.getInputProps('address')} />
           <NumberInput label={t('Широта')} decimalScale={6} hideControls withAsterisk {...form.getInputProps('latitude')} />
           <NumberInput label={t('Довгота')} decimalScale={6} hideControls withAsterisk {...form.getInputProps('longitude')} />
+          <Select
+            label={t('Область')}
+            description={t('Для попереджень про повітряні тривоги')}
+            placeholder={t('За містом')}
+            data={regionOptions()}
+            searchable
+            {...form.getInputProps('region')}
+          />
+          <Select
+            label={t('Черга відключень')}
+            description={t('Група за графіком обленерго')}
+            placeholder={t('Не вказано')}
+            data={OUTAGE_GROUPS}
+            clearable
+            {...form.getInputProps('outageGroup')}
+          />
         </SimpleGrid>
         <Text fz="xs" c="dimmed">{t('Координати можна скопіювати з Google Maps: правий клік на місці → перший рядок меню.')}</Text>
         <FormButtons onCancel={onDone} loading={create.isPending || update.isPending} />

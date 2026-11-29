@@ -23,6 +23,7 @@ const INVALIDATES: Record<string, string[][]> = {
   trip_assigned: [['trips'], ['orders']],
   trip_status: [['trips'], ['orders'], ['vehicles']],
   order_delayed: [['orders'], ['trips']],
+  air_alert: [['alerts'], ['dashboard'], ['trips']],
 };
 
 export function NotificationsBell() {
@@ -40,7 +41,8 @@ export function NotificationsBell() {
       );
       for (const key of INVALIDATES[item.type] ?? []) queryClient.invalidateQueries({ queryKey: key });
       const text = notificationText(item);
-      toast('event', text.body ?? undefined, text.title);
+      // Start of an air-raid alert stands out from routine events
+      toast(item.type === 'air_alert' && item.params?.active ? 'warning' : 'event', text.body ?? undefined, text.title);
     });
     // After a reconnect some events may have been missed, so the list is reloaded
     source.addEventListener('open', () => queryClient.invalidateQueries({ queryKey: KEY }));
