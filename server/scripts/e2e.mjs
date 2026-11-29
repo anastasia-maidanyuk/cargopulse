@@ -393,6 +393,19 @@ async function scenario() {
   check(dash.risks?.alertsMode === 'demo' && Array.isArray(dash.risks.alerts) && Array.isArray(dash.risks.outageStops), 'dashboard shows alerts and outages');
   await drv('GET', '/api/dashboard', null, 403);
 
+  // Staff: the administrator adds managers; a manager manages drivers only; nobody grants the admin role
+  const managerAuth = { email: 'e2e-manager@cargopulse.local', password: 'Manager12345' };
+  const manager = await admin('POST', '/api/users', { ...managerAuth, firstName: 'Ірина', lastName: 'Тестова', role: 'manager' }, 201);
+  check(manager.role === 'manager', 'administrator adds a manager');
+  await admin('POST', '/api/users', { email: 'x-admin@cargopulse.local', password: 'Admin123456', firstName: 'Зайвий', lastName: 'Адмін', role: 'admin' }, 400);
+  const mgr = client();
+  await mgr('POST', '/api/auth/login', managerAuth);
+  await mgr('POST', '/api/users', { email: 'x-manager@cargopulse.local', password: 'Manager12345', firstName: 'Інший', lastName: 'Менеджер', role: 'manager' }, 403);
+  check((await mgr('GET', '/api/users?role=manager')).total === 0, 'manager does not see other managers');
+  await mgr('PATCH', `/api/users/${manager.id}`, { isActive: false }, 400);
+  await admin('PATCH', `/api/users/${manager.id}`, { isActive: false });
+  await client()('POST', '/api/auth/login', managerAuth, 401);
+
   const unlinked = await drv('DELETE', '/api/telegram/link');
   check(unlinked.linked === false, 'Telegram chat unlinked from the profile');
   check(textOf(await tgText(CHAT, '/trip')).includes('Профіль'), 'unlinked chat no longer works with trips');

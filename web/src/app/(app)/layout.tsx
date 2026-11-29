@@ -4,6 +4,7 @@ import { ActionIcon, AppShell, Avatar, Box, Center, Group, Loader, Menu, NavLink
 import { useDisclosure, useLocalStorage } from '@mantine/hooks';
 import {
   IconBuildingStore,
+  IconUsers,
   IconShieldExclamation,
   IconChartBar,
   IconChevronDown,
@@ -56,6 +57,7 @@ const navItems = (): NavItem[] => [
   { href: '/points', label: t('Точки доставки'), icon: IconMapPin, roles: ['admin', 'manager'] },
   { href: '/vehicles', label: t('Транспорт'), icon: IconTruck, roles: ['admin', 'manager'] },
   { href: '/drivers', label: t('Водії'), icon: IconSteeringWheel, roles: ['admin', 'manager'] },
+  { href: '/staff', label: t('Співробітники'), icon: IconUsers, roles: ['admin'] },
 ];
 
 export default function AppLayout({ children }: { children: ReactNode }) {
