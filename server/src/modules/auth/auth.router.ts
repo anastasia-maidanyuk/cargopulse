@@ -32,6 +32,8 @@ function clearAuthCookies(res: Response) {
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
+  // Password guessing is what is limited: colleagues behind one office address may all sign in
+  skipSuccessfulRequests: true,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   message: { message: 'Too many login attempts, try again in 15 minutes' },
