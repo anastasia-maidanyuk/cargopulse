@@ -31,8 +31,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await api('/auth/logout', { method: 'POST' }).catch(() => undefined);
-    queryClient.clear();
     queryClient.setQueryData(ME_KEY, null);
+    // A full page load drops cached data of the previous user and closes the notification stream
+    window.location.replace('/login');
   }, [queryClient]);
 
   useEffect(() => {
