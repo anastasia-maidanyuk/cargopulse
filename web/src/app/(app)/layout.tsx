@@ -114,7 +114,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <LanguageSwitch />
           <ColorSchemeToggle />
           <NotificationsBell />
-          <Menu position="bottom-end" width={220}>
+          <Menu position="bottom-end" styles={{ dropdown: { minWidth: 220, maxWidth: 'calc(100vw - 32px)' } }}>
             <Menu.Target>
               <UnstyledButton>
                 <Group gap="xs" wrap="nowrap">
@@ -135,7 +135,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               </UnstyledButton>
             </Menu.Target>
             <Menu.Dropdown>
-              <Menu.Label>{user.email}</Menu.Label>
+              {/* Long addresses (e.g. name+role@gmail.com) wrap instead of overflowing the menu */}
+              <Menu.Label style={{ overflowWrap: 'anywhere' }}>{user.email}</Menu.Label>
               <Menu.Item component={Link} href="/profile" leftSection={<IconUserCircle size={16} />}>{t('Мій профіль')}</Menu.Item>
               <Menu.Item color="red" leftSection={<IconLogout size={16} />} onClick={logout}>{t('Вийти')}</Menu.Item>
             </Menu.Dropdown>
