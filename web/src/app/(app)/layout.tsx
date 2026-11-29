@@ -31,7 +31,7 @@ import { useAuth } from '@/components/auth-provider';
 import { AlertsBanner } from '@/components/alerts-banner';
 import { ColorSchemeToggle } from '@/components/color-scheme-toggle';
 import { LanguageSwitch } from '@/components/language-switch';
-import { Logo } from '@/components/logo';
+import { Logo, LogoMark } from '@/components/logo';
 import { NotificationsBell } from '@/components/notifications-bell';
 import { ROLE_LABELS } from '@/lib/labels';
 import type { UserRole } from '@/lib/types';
@@ -106,8 +106,14 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             >
               {opened ? <IconX size={22} stroke={1.8} /> : <IconMenu2 size={22} stroke={1.8} />}
             </ActionIcon>
-            <Link href="/" style={{ textDecoration: 'none' }}>
-              <Logo size={34} />
+            {/* On a phone only the mark fits next to the language, theme, bell and user menu */}
+            <Link href="/" style={{ textDecoration: 'none' }} aria-label="CargoPulse">
+              <Box visibleFrom="xs">
+                <Logo size={34} />
+              </Box>
+              <Box hiddenFrom="xs">
+                <LogoMark size={34} />
+              </Box>
             </Link>
           </Group>
           <Group gap="xs" wrap="nowrap">
