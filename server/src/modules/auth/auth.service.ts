@@ -42,6 +42,7 @@ interface UserRow {
   totp_enabled: boolean;
   totp_setup_expires_at: Date | null;
   email_2fa_enabled: boolean;
+  totp_last_step: string | null;
 }
 
 /** How long the QR code of the authenticator setup stays valid */
@@ -73,6 +74,22 @@ async function sendLoginCode(user: UserRow) {
     console.error('Login code was not sent', error);
     throw new HttpError(503, 'Could not send the code, try again later');
   }
+}
+
+/**
+ * Checks a code from the authenticator app and remembers its time step, so the same code is refused next time.
+ * The step is saved only if it is newer than the stored one, which also stops two parallel requests with one code.
+ */
+async function useTotpCode(user: UserRow, code: string) {
+  if (!user.totp_secret) return false;
+  const lastStep = user.totp_last_step == null ? null : Number(user.totp_last_step);
+  const step = await verifyTotp(decrypt(user.totp_secret), code, lastStep);
+  if (step == null) return false;
+  const saved = await query(
+    'UPDATE users SET totp_last_step = $2 WHERE id = $1 AND (totp_last_step IS NULL OR totp_last_step < $2) RETURNING id',
+    [user.id, step]
+  );
+  return saved.length === 1;
 }
 
 async function createSession(userId: string) {
@@ -141,7 +158,7 @@ export async function verifyMfa(mfaToken: string, code: string) {
   const user = await loadUser(userIdFromMfaToken(mfaToken));
   // Either method is accepted: a code from the app or the last code sent by e-mail
   const valid =
-    (user.totp_enabled && user.totp_secret ? await verifyTotp(decrypt(user.totp_secret), code) : false) ||
+    (user.totp_enabled ? await useTotpCode(user, code) : false) ||
     (user.email_2fa_enabled ? await checkEmailCode(user.id, 'login', code) : false);
   if (!valid) throw unauthorized('Incorrect code');
   return startSession(user);
@@ -179,7 +196,7 @@ export async function setupTwoFactor(userId: string) {
   if (user.totp_enabled) throw badRequest('Two-factor authentication is already enabled');
   const secret = createTotpSecret();
   const [{ expiresAt }] = await query<{ expiresAt: Date }>(
-    `UPDATE users SET totp_secret = $2, totp_setup_expires_at = now() + make_interval(secs => $3), updated_at = now()
+    `UPDATE users SET totp_secret = $2, totp_last_step = NULL, totp_setup_expires_at = now() + make_interval(secs => $3), updated_at = now()
      WHERE id = $1 RETURNING totp_setup_expires_at AS "expiresAt"`,
     [userId, encrypt(secret), TOTP_SETUP_TTL_SECONDS]
   );
@@ -195,7 +212,7 @@ export async function enableTwoFactor(userId: string, code: string) {
     await query('UPDATE users SET totp_secret = NULL, totp_setup_expires_at = NULL WHERE id = $1', [userId]);
     throw badRequest('QR code has expired, start the setup again');
   }
-  if (!(await verifyTotp(decrypt(user.totp_secret), code))) throw badRequest('Incorrect code');
+  if (!(await useTotpCode(user, code))) throw badRequest('Incorrect code');
   await query('UPDATE users SET totp_enabled = true, totp_setup_expires_at = NULL, updated_at = now() WHERE id = $1', [userId]);
   return getMe(userId);
 }
@@ -203,8 +220,8 @@ export async function enableTwoFactor(userId: string, code: string) {
 export async function disableTwoFactor(userId: string, code: string) {
   const user = await loadUser(userId);
   if (!user.totp_enabled || !user.totp_secret) throw badRequest('Two-factor authentication is not enabled');
-  if (!(await verifyTotp(decrypt(user.totp_secret), code))) throw badRequest('Incorrect code');
-  await query('UPDATE users SET totp_enabled = false, totp_secret = NULL, updated_at = now() WHERE id = $1', [userId]);
+  if (!(await useTotpCode(user, code))) throw badRequest('Incorrect code');
+  await query('UPDATE users SET totp_enabled = false, totp_secret = NULL, totp_last_step = NULL, updated_at = now() WHERE id = $1', [userId]);
   return getMe(userId);
 }
 

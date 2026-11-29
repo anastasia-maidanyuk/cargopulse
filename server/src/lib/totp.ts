@@ -14,9 +14,18 @@ export async function totpQr(secret: string, accountName: string) {
   return { uri, qr: await QRCode.toDataURL(uri, { margin: 1, width: 240 }) };
 }
 
-/** Accepts codes of the current and adjacent steps to tolerate clock drift between phone and server. */
-export async function verifyTotp(secret: string, code: string) {
-  if (!/^\d{6}$/.test(code)) return false;
-  const result = await verify({ secret, token: code, epochTolerance: STEP_SECONDS });
-  return result.valid;
+/**
+ * Accepts codes of the current and adjacent steps to tolerate clock drift between phone and server.
+ * Returns the time step of the accepted code, or null; codes of steps up to `afterStep` are refused
+ * so that a code which was already used can't be replayed.
+ */
+export async function verifyTotp(secret: string, code: string, afterStep?: number | null) {
+  if (!/^\d{6}$/.test(code)) return null;
+  const result = await verify({
+    secret,
+    token: code,
+    epochTolerance: STEP_SECONDS,
+    ...(afterStep != null ? { afterTimeStep: afterStep } : {}),
+  });
+  return result.valid && 'timeStep' in result ? result.timeStep : null;
 }

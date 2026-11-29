@@ -63,6 +63,17 @@ const tgButton = (chatId, data) =>
   tgSend({ callback_query: { id: String(Math.random()), from: { id: chatId, first_name: 'Test' }, data, message: { message_id: 99, chat: { id: chatId, type: 'private' } } } });
 const textOf = (answers) => answers.map((a) => a.text ?? '').join('\n');
 
+/**
+ * Codes of the authenticator app. A used code can't be used again, so successive checks take codes of the
+ * previous, current and next 30-second step (the server accepts one step of clock drift either way).
+ * A sequence starts early in a step, so all its codes stay within the accepted window.
+ */
+const totpCode = (secret, offsetSteps) => generateSync({ secret, epoch: Math.floor(Date.now() / 1000) + offsetSteps * 30 });
+async function freshTotpStep() {
+  const intoStep = Math.floor(Date.now() / 1000) % 30;
+  if (intoStep > 15) await new Promise((r) => setTimeout(r, (31 - intoStep) * 1000));
+}
+
 /** Development mailbox of the API: the code from the newest letter to the address */
 async function lastMailCode(to) {
   const dir = `${STORAGE_DIR}/mail`;
@@ -207,7 +218,8 @@ async function scenario() {
   const setup = await drv('POST', '/api/auth/2fa/setup', null, 200);
   check(typeof setup.secret === 'string' && setup.qr.startsWith('data:image/png;base64,'), '2FA setup returns secret and QR code');
   await drv('POST', '/api/auth/2fa/enable', { code: '000000' }, 400);
-  const enabled = await drv('POST', '/api/auth/2fa/enable', { code: generateSync({ secret: setup.secret }) }, 200);
+  await freshTotpStep();
+  const enabled = await drv('POST', '/api/auth/2fa/enable', { code: totpCode(setup.secret, -1) }, 200);
   check(enabled.user.twoFactorEnabled === true, '2FA enabled after a correct code');
   const mfaLogin = await fetch(`${BASE}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(driverAuth) });
   const mfaBody = await mfaLogin.json();
@@ -216,10 +228,13 @@ async function scenario() {
   check(asAccess.status === 401, 'intermediate 2FA token is not an access token');
   const drv2 = client();
   await drv2('POST', '/api/auth/2fa/verify', { mfaToken: mfaBody.mfaToken, code: '123456' }, 401);
-  const verified = await drv2('POST', '/api/auth/2fa/verify', { mfaToken: mfaBody.mfaToken, code: generateSync({ secret: setup.secret }) }, 200);
+  await drv2('POST', '/api/auth/2fa/verify', { mfaToken: mfaBody.mfaToken, code: totpCode(setup.secret, -1) }, 401);
+  check(true, 'code already used to enable 2FA is refused at login');
+  const verified = await drv2('POST', '/api/auth/2fa/verify', { mfaToken: mfaBody.mfaToken, code: totpCode(setup.secret, 0) }, 200);
   check(verified.user?.email === driverAuth.email, 'session opened after a correct code');
   await drv2('GET', '/api/auth/me', null, 200);
-  const disabled = await drv('POST', '/api/auth/2fa/disable', { code: generateSync({ secret: setup.secret }) }, 200);
+  await drv('POST', '/api/auth/2fa/disable', { code: totpCode(setup.secret, 0) }, 400);
+  const disabled = await drv('POST', '/api/auth/2fa/disable', { code: totpCode(setup.secret, 1) }, 200);
   check(disabled.user.twoFactorEnabled === false, '2FA disabled with a correct code');
 
   // Second factor by e-mail: confirmation code, two-step login, resend limit, disabling with the password
@@ -241,7 +256,8 @@ async function scenario() {
   await drv3('POST', '/api/auth/2fa/verify', { mfaToken: emailLogin.mfaToken, code: loginCode }, 401);
   // Both methods together: the app code is asked first, an e-mail code is sent only on request
   const both = await drv('POST', '/api/auth/2fa/setup', null, 200);
-  const bothOn = await drv('POST', '/api/auth/2fa/enable', { code: generateSync({ secret: both.secret }) }, 200);
+  await freshTotpStep();
+  const bothOn = await drv('POST', '/api/auth/2fa/enable', { code: totpCode(both.secret, -1) }, 200);
   check(bothOn.user.twoFactorMethods.join() === 'totp,email', 'authenticator app enabled next to e-mail codes');
   const letters = async () => (await readdir(`${STORAGE_DIR}/mail`)).filter((f) => f.endsWith(`${driverAuth.email}.eml`)).length;
   const before = await letters();
@@ -249,7 +265,7 @@ async function scenario() {
   check(bothLogin.method === 'totp' && bothLogin.methods.join() === 'totp,email' && bothLogin.email?.startsWith('e*'), 'login offers the app code and e-mail as an option');
   check((await letters()) === before, 'no letter is sent while the app can be used');
   const drv4 = client();
-  const verifiedByApp = await drv4('POST', '/api/auth/2fa/verify', { mfaToken: bothLogin.mfaToken, code: generateSync({ secret: both.secret }) }, 200);
+  const verifiedByApp = await drv4('POST', '/api/auth/2fa/verify', { mfaToken: bothLogin.mfaToken, code: totpCode(both.secret, 0) }, 200);
   check(verifiedByApp.user?.email === driverAuth.email, 'session opened with the app code');
   const bothLogin2 = await (await fetch(`${BASE}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(driverAuth) })).json();
   const drv5 = client();
@@ -257,7 +273,7 @@ async function scenario() {
   const requestedCode = await lastMailCode(driverAuth.email);
   const verifiedByMail = await drv5('POST', '/api/auth/2fa/verify', { mfaToken: bothLogin2.mfaToken, code: requestedCode }, 200);
   check(verifiedByMail.user?.email === driverAuth.email, 'session opened with an e-mail code requested instead of the app');
-  const appOff = await drv('POST', '/api/auth/2fa/disable', { code: generateSync({ secret: both.secret }) }, 200);
+  const appOff = await drv('POST', '/api/auth/2fa/disable', { code: totpCode(both.secret, 1) }, 200);
   check(appOff.user.twoFactorMethods.join() === 'email', 'app disabled, e-mail codes stay on');
   await drv('POST', '/api/auth/2fa/email/disable', { password: 'wrong-password' }, 400);
   const emailOff = await drv('POST', '/api/auth/2fa/email/disable', { password: driverAuth.password }, 200);

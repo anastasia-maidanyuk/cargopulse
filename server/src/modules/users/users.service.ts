@@ -133,7 +133,7 @@ export async function updateUser(actor: Actor, id: number, data: z.infer<typeof 
       );
     }
     if (twoFactorEnabled === false) {
-      await query('UPDATE users SET totp_enabled = false, totp_secret = NULL, email_2fa_enabled = false, updated_at = now() WHERE id = $1', [id], db);
+      await query('UPDATE users SET totp_enabled = false, totp_secret = NULL, totp_last_step = NULL, email_2fa_enabled = false, updated_at = now() WHERE id = $1', [id], db);
     }
     // Deactivation or password change ends all sessions of the user
     if (data.isActive === false || password) await query('DELETE FROM sessions WHERE user_id = $1', [id], db);
