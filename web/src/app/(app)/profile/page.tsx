@@ -23,7 +23,7 @@ interface TwoFactorSetup {
 const formatSeconds = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 /** What the card is doing now: idle, setting up one of the methods, or turning protection off */
-type Step = 'idle' | 'totp-setup' | 'email-setup' | 'disable';
+type Step = 'idle' | 'totp-setup' | 'email-setup' | 'totp-disable' | 'email-disable';
 
 function TwoFactorCard() {
   const { user, setUser } = useAuth();
@@ -66,7 +66,7 @@ function TwoFactorCard() {
     setSentTo(null);
     setCode('');
     setPassword('');
-    notifySuccess(updated.twoFactorEnabled ? t('Двофакторну автентифікацію увімкнено') : t('Двофакторну автентифікацію вимкнено'));
+    notifySuccess(step.endsWith('disable') ? t('Спосіб входу вимкнено') : t('Спосіб входу увімкнено'));
   };
 
   const startTotp = () =>
@@ -88,7 +88,7 @@ function TwoFactorCard() {
   const confirm = (value = code) =>
     run(async () => {
       const path =
-        step === 'email-setup' ? '/auth/2fa/email/enable' : step === 'disable' ? '/auth/2fa/disable' : '/auth/2fa/enable';
+        step === 'email-setup' ? '/auth/2fa/email/enable' : step === 'totp-disable' ? '/auth/2fa/disable' : '/auth/2fa/enable';
       const { user: updated } = await api<{ user: User }>(path, { method: 'POST', body: { code: value } });
       finish(updated);
     });
@@ -131,43 +131,63 @@ function TwoFactorCard() {
     </form>
   );
 
-  const methodLabel = user.twoFactorMethod === 'email' ? t('код на пошту') : t('застосунок-автентифікатор');
+  const methods = user.twoFactorMethods ?? [];
+  // One row per method; both can be on, then at login the user picks the app or a code by e-mail
+  const methodRow = (method: 'totp' | 'email') => {
+    const on = methods.includes(method);
+    return (
+      <Group key={method} justify="space-between" wrap="nowrap" p={10} style={{ borderRadius: 12, background: 'var(--cp-soft)' }}>
+        <Group gap="sm" wrap="nowrap">
+          {method === 'totp' ? <IconDeviceMobile size={20} /> : <IconMail size={20} />}
+          <div>
+            <Text fz="sm" fw={600}>{method === 'totp' ? t('Застосунок-автентифікатор') : t('Код на пошту')}</Text>
+            <Text fz="xs" c="dimmed">{method === 'totp' ? t('Google Authenticator, Microsoft Authenticator тощо') : user.email}</Text>
+          </div>
+        </Group>
+        {on ? (
+          <Group gap="xs" wrap="nowrap">
+            <Badge color="green" variant="light">{t('увімкнено')}</Badge>
+            <Button size="compact-sm" variant="subtle" color="red" leftSection={<IconShieldOff size={14} />} onClick={() => setStep(method === 'totp' ? 'totp-disable' : 'email-disable')}>
+              {t('Вимкнути')}
+            </Button>
+          </Group>
+        ) : (
+          <Button size="compact-sm" variant="light" loading={busy} onClick={method === 'totp' ? startTotp : startEmail}>
+            {t('Увімкнути')}
+          </Button>
+        )}
+      </Group>
+    );
+  };
 
   return (
     <Card withBorder padding="lg">
       <Group justify="space-between" mb="xs">
         <Title order={3} fz="h4">{t('Двофакторна автентифікація')}</Title>
-        {user.twoFactorEnabled ? <Badge color="green">{t('Увімкнено:')}{' '}{methodLabel}</Badge> : <Badge color="gray">{t('Вимкнено')}</Badge>}
+        {user.twoFactorEnabled ? <Badge color="green">{t('Увімкнено')}</Badge> : <Badge color="gray">{t('Вимкнено')}</Badge>}
       </Group>
-      <Text fz="sm" c="dimmed" mb="md">{t('Після введення пароля система додатково запитує одноразовий код: із застосунку Google Authenticator, Microsoft Authenticator або аналогічного, чи з листа на вашу пошту')}{' '}{user.email}.
-      </Text>
+      <Text fz="sm" c="dimmed" mb="md">{t('Після введення пароля система додатково запитує одноразовий код. Можна ввімкнути обидва способи: тоді під час входу код береться із застосунку, а якщо телефона немає під рукою — надсилається на пошту.')}</Text>
 
-      {user.twoFactorEnabled ? (
-        step === 'disable' ? (
-          user.twoFactorMethod === 'email' ? (
-            <Stack gap="sm">
-              <PasswordInput
-                label={t('Поточний пароль')}
-                description={t('Для вимкнення кодів на пошту підтвердьте пароль')}
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.currentTarget.value)}
-                maw={320}
-              />
-              <Group gap="sm">
-                <Button color="red" onClick={disableEmail} loading={busy} disabled={!password}>{t('Вимкнути')}</Button>
-                {cancel}
-              </Group>
-            </Stack>
-          ) : (
-            <Stack gap="sm">
-              <Text fz="sm">{t('Введіть поточний код із застосунку, щоб вимкнути захист:')}</Text>
-              {codeInput}
-            </Stack>
-          )
-        ) : (
-          <Button variant="light" color="red" leftSection={<IconShieldOff size={18} />} onClick={() => setStep('disable')} w="fit-content">{t('Вимкнути')}</Button>
-        )
+      {step === 'email-disable' ? (
+        <Stack gap="sm">
+          <PasswordInput
+            label={t('Поточний пароль')}
+            description={t('Для вимкнення кодів на пошту підтвердьте пароль')}
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.currentTarget.value)}
+            maw={320}
+          />
+          <Group gap="sm">
+            <Button color="red" onClick={disableEmail} loading={busy} disabled={!password}>{t('Вимкнути')}</Button>
+            {cancel}
+          </Group>
+        </Stack>
+      ) : step === 'totp-disable' ? (
+        <Stack gap="sm">
+          <Text fz="sm">{t('Введіть поточний код із застосунку, щоб вимкнути захист:')}</Text>
+          {codeInput}
+        </Stack>
       ) : step === 'totp-setup' && setup ? (
         qrLeft > 0 ? (
           <Stack gap="md">
@@ -203,10 +223,10 @@ function TwoFactorCard() {
           {codeInput}
         </Stack>
       ) : (
-        <Group gap="sm">
-          <Button leftSection={<IconDeviceMobile size={18} />} onClick={startTotp} loading={busy} variant="light">{t('Застосунок-автентифікатор')}</Button>
-          <Button leftSection={<IconMail size={18} />} onClick={startEmail} loading={busy} variant="light">{t('Код на пошту')}</Button>
-        </Group>
+        <Stack gap={8}>
+          {methodRow('totp')}
+          {methodRow('email')}
+        </Stack>
       )}
     </Card>
   );

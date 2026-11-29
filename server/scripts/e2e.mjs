@@ -229,7 +229,6 @@ async function scenario() {
   await drv('POST', '/api/auth/2fa/email/enable', { code: enableCode === '000000' ? '111111' : '000000' }, 400);
   const emailOn = await drv('POST', '/api/auth/2fa/email/enable', { code: enableCode }, 200);
   check(emailOn.user.twoFactorMethod === 'email', 'e-mail 2FA enabled with the code from the letter');
-  await drv('POST', '/api/auth/2fa/setup', null, 400);
   const emailLogin = await (await fetch(`${BASE}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(driverAuth) })).json();
   check(emailLogin.mfaRequired === true && emailLogin.method === 'email', 'login asks for the e-mail code');
   const loginCode = await lastMailCode(driverAuth.email);
@@ -240,6 +239,26 @@ async function scenario() {
   const emailVerified = await drv3('POST', '/api/auth/2fa/verify', { mfaToken: emailLogin.mfaToken, code: loginCode }, 200);
   check(emailVerified.user?.email === driverAuth.email, 'session opened with the e-mail code');
   await drv3('POST', '/api/auth/2fa/verify', { mfaToken: emailLogin.mfaToken, code: loginCode }, 401);
+  // Both methods together: the app code is asked first, an e-mail code is sent only on request
+  const both = await drv('POST', '/api/auth/2fa/setup', null, 200);
+  const bothOn = await drv('POST', '/api/auth/2fa/enable', { code: generateSync({ secret: both.secret }) }, 200);
+  check(bothOn.user.twoFactorMethods.join() === 'totp,email', 'authenticator app enabled next to e-mail codes');
+  const letters = async () => (await readdir(`${STORAGE_DIR}/mail`)).filter((f) => f.endsWith(`${driverAuth.email}.eml`)).length;
+  const before = await letters();
+  const bothLogin = await (await fetch(`${BASE}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(driverAuth) })).json();
+  check(bothLogin.method === 'totp' && bothLogin.methods.join() === 'totp,email' && bothLogin.email?.startsWith('e*'), 'login offers the app code and e-mail as an option');
+  check((await letters()) === before, 'no letter is sent while the app can be used');
+  const drv4 = client();
+  const verifiedByApp = await drv4('POST', '/api/auth/2fa/verify', { mfaToken: bothLogin.mfaToken, code: generateSync({ secret: both.secret }) }, 200);
+  check(verifiedByApp.user?.email === driverAuth.email, 'session opened with the app code');
+  const bothLogin2 = await (await fetch(`${BASE}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(driverAuth) })).json();
+  const drv5 = client();
+  await drv5('POST', '/api/auth/2fa/email/resend', { mfaToken: bothLogin2.mfaToken }, 200);
+  const requestedCode = await lastMailCode(driverAuth.email);
+  const verifiedByMail = await drv5('POST', '/api/auth/2fa/verify', { mfaToken: bothLogin2.mfaToken, code: requestedCode }, 200);
+  check(verifiedByMail.user?.email === driverAuth.email, 'session opened with an e-mail code requested instead of the app');
+  const appOff = await drv('POST', '/api/auth/2fa/disable', { code: generateSync({ secret: both.secret }) }, 200);
+  check(appOff.user.twoFactorMethods.join() === 'email', 'app disabled, e-mail codes stay on');
   await drv('POST', '/api/auth/2fa/email/disable', { password: 'wrong-password' }, 400);
   const emailOff = await drv('POST', '/api/auth/2fa/email/disable', { password: driverAuth.password }, 200);
   check(emailOff.user.twoFactorEnabled === false, 'e-mail 2FA disabled with the password');

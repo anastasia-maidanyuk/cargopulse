@@ -8,6 +8,8 @@ export interface User {
   role: UserRole;
   twoFactorEnabled: boolean;
   twoFactorMethod: 'totp' | 'email' | null;
+  /** All methods that are on; both can be on together */
+  twoFactorMethods: ('totp' | 'email')[];
 }
 
 export interface Client {

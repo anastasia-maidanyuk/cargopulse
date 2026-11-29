@@ -659,4 +659,13 @@ export const en: Record<string, string> = {
   "Менеджера додано": "Manager added",
   "Деактивований менеджер не зможе увійти в систему": "A deactivated manager cannot sign in",
   "Якщо менеджер втратив доступ до застосунку-автентифікатора чи пошти; після збереження вхід буде лише за паролем": "If the manager lost access to the authenticator app or e-mail; after saving, sign-in is by password only",
+  // Two sign-in methods together
+  "Спосіб входу вимкнено": "Sign-in method turned off",
+  "Спосіб входу увімкнено": "Sign-in method turned on",
+  "Google Authenticator, Microsoft Authenticator тощо": "Google Authenticator, Microsoft Authenticator, etc.",
+  "Увімкнути": "Turn on",
+  "Увімкнено": "On",
+  "Після введення пароля система додатково запитує одноразовий код. Можна ввімкнути обидва способи: тоді під час входу код береться із застосунку, а якщо телефона немає під рукою — надсилається на пошту.": "After the password the system asks for a one-time code. Both methods can be on: then the code comes from the app at sign-in, and if the phone is not at hand it is sent by e-mail.",
+  "Немає телефона? Отримати код на пошту": "No phone? Get a code by e-mail",
+  "Ввести код із застосунку-автентифікатора": "Enter a code from the authenticator app",
 };

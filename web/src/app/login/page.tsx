@@ -2,7 +2,7 @@
 
 import { Alert, Anchor, Box, Button, Center, Group, Paper, PasswordInput, PinInput, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { IconAlertCircle, IconShieldLock } from '@tabler/icons-react';
+import { IconAlertCircle, IconDeviceMobile, IconMail, IconShieldLock } from '@tabler/icons-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/components/auth-provider';
@@ -16,7 +16,7 @@ import { t } from '@/lib/i18n';
 
 type LoginResponse =
   | { user: User; mfaRequired?: false }
-  | { mfaRequired: true; mfaToken: string; method: 'totp' | 'email'; email?: string };
+  | { mfaRequired: true; mfaToken: string; method: 'totp' | 'email'; methods: ('totp' | 'email')[]; email?: string };
 
 const RESEND_SECONDS = 60;
 
@@ -32,6 +32,9 @@ export default function LoginPage() {
   const [attempt, setAttempt] = useState(0);
   // Second factor by e-mail: masked address and the countdown before a new code can be requested
   const [method, setMethod] = useState<'totp' | 'email'>('totp');
+  // Methods the account has; with both, the user can switch between the app and an e-mail code
+  const [methods, setMethods] = useState<('totp' | 'email')[]>([]);
+  const [emailSent, setEmailSent] = useState(false);
   const [maskedEmail, setMaskedEmail] = useState<string | null>(null);
   const [resendIn, setResendIn] = useState(0);
   const [resending, setResending] = useState(false);
@@ -65,6 +68,8 @@ export default function LoginPage() {
       if (result.mfaRequired) {
         setMfaToken(result.mfaToken);
         setMethod(result.method);
+        setMethods(result.methods ?? [result.method]);
+        setEmailSent(result.method === 'email');
         setMaskedEmail(result.email ?? null);
         setResendIn(result.method === 'email' ? RESEND_SECONDS : 0);
         setCode('');
@@ -89,6 +94,8 @@ export default function LoginPage() {
       });
       setMaskedEmail(sent.email);
       setResendIn(sent.resendAfterSeconds);
+      setMethod('email');
+      setEmailSent(true);
       setCode('');
       setAttempt((a) => a + 1);
     } catch (e) {
@@ -175,6 +182,37 @@ export default function LoginPage() {
                     {resendIn > 0 ? t('Надіслати код ще раз через {resendIn} с', { resendIn }) : t('Надіслати код ще раз')}
                   </Button>
                 )}
+                {methods.length > 1 &&
+                  (method === 'totp' ? (
+                    <Button
+                      variant="light"
+                      size="compact-sm"
+                      leftSection={<IconMail size={14} />}
+                      loading={resending}
+                      onClick={() => {
+                        setError(null);
+                        // A code already sent in this login is reused instead of asking for a new letter
+                        if (emailSent) setMethod('email');
+                        else resend();
+                      }}
+                    >
+                      {t('Немає телефона? Отримати код на пошту')}
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="light"
+                      size="compact-sm"
+                      leftSection={<IconDeviceMobile size={14} />}
+                      onClick={() => {
+                        setError(null);
+                        setMethod('totp');
+                        setCode('');
+                        setAttempt((a) => a + 1);
+                      }}
+                    >
+                      {t('Ввести код із застосунку-автентифікатора')}
+                    </Button>
+                  ))}
                 <Anchor
                   component="button"
                   type="button"

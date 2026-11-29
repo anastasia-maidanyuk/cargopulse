@@ -58,6 +58,8 @@ const perAccountCodeLimiter = () =>
   rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 10,
+    // Guessing is what is limited, so only wrong codes count
+    skipSuccessfulRequests: true,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     message: { message: 'Too many attempts, try again in 15 minutes' },
