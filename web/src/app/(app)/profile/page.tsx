@@ -33,6 +33,8 @@ function TwoFactorCard() {
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  // Which method's «Увімкнути» was pressed: only that button shows the spinner, the other one waits disabled
+  const [starting, setStarting] = useState<'totp' | 'email' | null>(null);
   // Changing the key remounts the code input, which clears it and puts the cursor back after an error
   const [attempt, setAttempt] = useState(0);
   // Seconds left before the QR code expires; counted from the server's lifetime, not the device clock
@@ -69,21 +71,25 @@ function TwoFactorCard() {
     notifySuccess(step.endsWith('disable') ? t('Спосіб входу вимкнено') : t('Спосіб входу увімкнено'));
   };
 
-  const startTotp = () =>
-    run(async () => {
+  const startTotp = () => {
+    setStarting('totp');
+    return run(async () => {
       const data = await api<TwoFactorSetup>('/auth/2fa/setup', { method: 'POST' });
       setSetup(data);
       setQrLeft(data.expiresInSeconds);
       setCode('');
       setStep('totp-setup');
     });
+  };
 
-  const startEmail = () =>
-    run(async () => {
+  const startEmail = () => {
+    setStarting('email');
+    return run(async () => {
       const sent = await api<{ email: string }>('/auth/2fa/email/setup', { method: 'POST' });
       setSentTo(sent.email);
       setStep('email-setup');
     });
+  };
 
   const confirm = (value = code) =>
     run(async () => {
@@ -152,7 +158,7 @@ function TwoFactorCard() {
             </Button>
           </Group>
         ) : (
-          <Button size="compact-sm" variant="light" loading={busy} onClick={method === 'totp' ? startTotp : startEmail}>
+          <Button size="compact-sm" variant="light" loading={busy && starting === method} disabled={busy && starting !== method} onClick={method === 'totp' ? startTotp : startEmail}>
             {t('Увімкнути')}
           </Button>
         )}

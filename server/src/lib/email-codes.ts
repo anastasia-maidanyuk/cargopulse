@@ -42,12 +42,19 @@ export async function sendEmailCode(user: { id: string; email: string; first_nam
     `INSERT INTO email_codes (user_id, purpose, code_hash, expires_at) VALUES ($1, $2, $3, now() + make_interval(mins => $4))`,
     [user.id, purpose, hash(String(user.id), code), CODE_TTL_MINUTES]
   );
-  await sendMail({
-    to: user.email,
-    subject: SUBJECTS[purpose],
-    text: `${user.first_name}, ваш код${ACTIONS[purpose]}: ${code}\nКод діє ${CODE_TTL_MINUTES} хвилин. Якщо ви не намагалися увійти, змініть пароль.`,
-    html: letter(user.first_name, code, ACTIONS[purpose]),
-  });
+  try {
+    await sendMail({
+      to: user.email,
+      subject: SUBJECTS[purpose],
+      text: `${user.first_name}, ваш код${ACTIONS[purpose]}: ${code}\nКод діє ${CODE_TTL_MINUTES} хвилин. Якщо ви не намагалися увійти, змініть пароль.`,
+      html: letter(user.first_name, code, ACTIONS[purpose]),
+    });
+  } catch (error) {
+    // A code nobody received must not block the next attempt for a minute
+    await query('DELETE FROM email_codes WHERE user_id = $1 AND purpose = $2', [user.id, purpose]);
+    console.error('E-mail code was not sent', error);
+    throw new HttpError(503, 'Could not send the code, try again later');
+  }
   return { email: maskEmail(user.email), expiresInMinutes: CODE_TTL_MINUTES, resendAfterSeconds: RESEND_AFTER_SECONDS };
 }
 
