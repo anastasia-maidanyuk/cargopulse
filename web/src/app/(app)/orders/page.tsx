@@ -150,6 +150,8 @@ function OrderForm({ order, onDone }: { order: OrderDetails | null; onDone: () =
   const { create, update } = useCrud<OrderDetails>('orders');
   const queryClient = useQueryClient();
   const form = useForm({
+    // Each field is checked as soon as the user leaves it, not only when the form is saved
+    validateInputOnBlur: true,
     initialValues: {
       clientId: order?.clientId ?? '',
       pointId: order?.pointId ?? '',

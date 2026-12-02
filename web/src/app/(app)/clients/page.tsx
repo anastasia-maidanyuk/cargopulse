@@ -84,6 +84,8 @@ function ClientModal({ editing, onClose }: { editing: Editing; onClose: () => vo
 function ClientForm({ client, onDone }: { client: Client | null; onDone: () => void }) {
   const { create, update } = useCrud<Client>('clients');
   const form = useForm({
+    // Each field is checked as soon as the user leaves it, not only when the form is saved
+    validateInputOnBlur: true,
     initialValues: {
       name: client?.name ?? '',
       edrpou: client?.edrpou ?? '',

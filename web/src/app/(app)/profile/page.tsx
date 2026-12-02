@@ -242,6 +242,8 @@ function PasswordCard() {
   const { setUser } = useAuth();
   const [busy, setBusy] = useState(false);
   const form = useForm({
+    // Each field is checked as soon as the user leaves it, not only when the form is saved
+    validateInputOnBlur: true,
     initialValues: { currentPassword: '', newPassword: '', repeat: '' },
     validate: {
       currentPassword: (v) => (v ? null : t('Введіть поточний пароль')),

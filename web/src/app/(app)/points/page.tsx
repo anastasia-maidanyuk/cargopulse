@@ -137,6 +137,8 @@ export default function PointsPage() {
 function PointForm({ point, defaultClientId, onDone }: { point: DeliveryPoint | null; defaultClientId: string | null; onDone: () => void }) {
   const { create, update } = useCrud<DeliveryPoint>('points');
   const form = useForm({
+    // Each field is checked as soon as the user leaves it, not only when the form is saved
+    validateInputOnBlur: true,
     initialValues: {
       clientId: point?.clientId ?? defaultClientId ?? '',
       name: point?.name ?? '',

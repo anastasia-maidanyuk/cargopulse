@@ -106,6 +106,8 @@ const passwordRule = (v: string) =>
 function DriverForm({ driver, onDone }: { driver: Driver | null; onDone: () => void }) {
   const { create, update } = useCrud<Driver>('users');
   const form = useForm({
+    // Each field is checked as soon as the user leaves it, not only when the form is saved
+    validateInputOnBlur: true,
     initialValues: {
       firstName: driver?.firstName ?? '',
       lastName: driver?.lastName ?? '',
@@ -169,7 +171,15 @@ function DriverForm({ driver, onDone }: { driver: Driver | null; onDone: () => v
           <TextInput label={t('Ім\'я')} withAsterisk {...form.getInputProps('firstName')} />
           <TextInput label={t('Email (логін)')} withAsterisk disabled={!!driver} {...form.getInputProps('email')} />
           <TextInput label={t('Телефон')} placeholder="+380XXXXXXXXX" {...form.getInputProps('phone')} />
-          <TextInput label={t('Номер посвідчення')} placeholder={t('ВХХ123456')} withAsterisk {...form.getInputProps('licenseNumber')} />
+          {/* Series of three letters and six digits: longer input is cut off, letters are shown in capitals */}
+          <TextInput
+            label={t('Номер посвідчення')}
+            placeholder={t('ВХХ123456')}
+            withAsterisk
+            maxLength={9}
+            {...form.getInputProps('licenseNumber')}
+            onChange={(e) => form.setFieldValue('licenseNumber', e.currentTarget.value.replace(/\s/g, '').toUpperCase())}
+          />
           <DateInput label={t('Посвідчення дійсне до')} valueFormat="DD.MM.YYYY" withAsterisk {...form.getInputProps('licenseExpiry')} />
           <PasswordInput
             label={driver ? t('Новий пароль') : t('Пароль')}

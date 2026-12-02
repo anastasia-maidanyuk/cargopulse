@@ -105,6 +105,8 @@ export default function VehiclesPage() {
 function VehicleForm({ vehicle, onDone }: { vehicle: Vehicle | null; onDone: () => void }) {
   const { create, update } = useCrud<Vehicle>('vehicles');
   const form = useForm({
+    // Each field is checked as soon as the user leaves it, not only when the form is saved
+    validateInputOnBlur: true,
     initialValues: {
       model: vehicle?.model ?? '',
       licensePlate: vehicle?.licensePlate ?? '',

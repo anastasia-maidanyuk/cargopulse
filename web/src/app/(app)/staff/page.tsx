@@ -128,6 +128,8 @@ const passwordRule = (v: string) =>
 function StaffForm({ staff, onDone }: { staff: Staff | null; onDone: () => void }) {
   const { create, update } = useCrud<Staff>('users');
   const form = useForm({
+    // Each field is checked as soon as the user leaves it, not only when the form is saved
+    validateInputOnBlur: true,
     initialValues: {
       firstName: staff?.firstName ?? '',
       lastName: staff?.lastName ?? '',

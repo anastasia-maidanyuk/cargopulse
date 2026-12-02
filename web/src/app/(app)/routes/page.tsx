@@ -151,6 +151,8 @@ function RouteForm({ route, onDone }: { route: RouteDetails | null; onDone: () =
       .map((p) => ({ value: p.id, label: `${p.name} — ${p.city}, ${p.address}` })) ?? [];
 
   const form = useForm({
+    // Each field is checked as soon as the user leaves it, not only when the form is saved
+    validateInputOnBlur: true,
     initialValues: { name: route?.name ?? '', driverId: route?.driverId ?? null, vehicleId: route?.vehicleId ?? null },
     validate: { name: (v) => (v.trim().length >= 2 ? null : t('Вкажіть назву')) },
   });
