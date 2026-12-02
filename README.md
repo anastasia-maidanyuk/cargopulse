@@ -46,7 +46,10 @@ docker compose up -d --build         # http://localhost:3000
 
 1. In the Render dashboard choose **New → Blueprint** and connect this repository.
 2. Fill in the values Render asks for: `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` (at least 8 characters), and,
-   if needed, SMTP settings, `GEMINI_API_KEY`, `ALERTS_API_TOKEN`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`.
+   if needed, `BREVO_API_KEY` with `MAIL_FROM`, `GEMINI_API_KEY`, `ALERTS_API_TOKEN`, `TELEGRAM_BOT_TOKEN`,
+   `TELEGRAM_BOT_USERNAME`. The free plan blocks SMTP ports, so two-factor codes are sent through the
+   [Brevo](https://www.brevo.com) HTTP API (300 letters a day for free): create an API key in Brevo, verify the
+   sender address, and set `MAIL_FROM` to `CargoPulse <that address>`.
 3. Render builds the `app` stage of the Dockerfile: the API and the web app run in one container, migrations are
    applied and the administrator is created on start. The app is served at `https://<service>.onrender.com`.
 

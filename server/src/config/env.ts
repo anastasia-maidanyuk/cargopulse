@@ -17,6 +17,10 @@ const envSchema = z
     SMTP_USER: z.string().optional(),
     SMTP_PASS: z.string().optional(),
     MAIL_FROM: z.string().default('CargoPulse <no-reply@cargopulse.local>'),
+    // Or letters through the HTTP API of Brevo, for hosts that block SMTP ports (the free plan of Render);
+    // the address in MAIL_FROM must be a verified sender in Brevo. Takes priority over SMTP when set
+    BREVO_API_KEY: z.string().optional(),
+    BREVO_API_URL: z.url().default('https://api.brevo.com/v3/smtp/email'),
     CLIENT_URL: z.url().default('http://localhost:3000'),
     // Depot (warehouse) where every trip starts and ends; defaults to Kyiv centre
     DEPOT_LAT: z.coerce.number().min(-90).max(90).default(50.4501),

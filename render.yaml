@@ -30,7 +30,10 @@ services:
         sync: false
       - key: SEED_ADMIN_PASSWORD
         sync: false
-      # Mail for two-factor codes; without SMTP_HOST letters are not sent
+      # Mail for two-factor codes. The free plan blocks SMTP ports, so letters go through the Brevo HTTP API;
+      # MAIL_FROM («Name <address>») must be a sender verified in Brevo
+      - key: BREVO_API_KEY
+        sync: false
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
