@@ -110,6 +110,8 @@ export const DISTANCE_SOURCE_LABELS = translated<'osrm' | 'haversine'>({
 
 // Server messages are in English; in the Ukrainian interface the ones a user can trigger are translated here
 const ERROR_TRANSLATIONS: Record<string, string> = {
+  'Address not found, enter the coordinates manually': 'Адресу не знайдено на карті. Перевірте адресу або вкажіть координати вручну',
+  'Latitude and longitude are given together': 'Вкажіть і широту, і довготу',
   'Driver license has expired': 'Посвідчення водія прострочене',
   'Incorrect email or password': 'Неправильний email або пароль',
   'Too many login attempts, try again in 15 minutes': 'Забагато спроб входу. Спробуйте через 15 хвилин',

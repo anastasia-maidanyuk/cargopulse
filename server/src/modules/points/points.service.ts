@@ -1,23 +1,28 @@
 import { z } from 'zod';
 import { query } from '../../db/pool.js';
-import { notFound } from '../../lib/http-error.js';
+import { geocode } from '../../lib/geocoding.js';
+import { badRequest, notFound } from '../../lib/http-error.js';
 import { idParam, pagedQuery, pageQuerySchema, sqlWhere, updateById } from '../../lib/sql.js';
 import { recalcRoutesWithPoint } from '../routes/routes.service.js';
 import { regionSchema } from '../alerts/alerts.service.js';
 import { outageGroupSchema } from '../outages/outages.service.js';
 
-export const pointSchema = z.object({
+const pointFields = z.object({
   clientId: idParam,
   name: z.string().trim().min(2).max(200),
   city: z.string().trim().min(2).max(100),
   address: z.string().trim().min(3).max(255),
-  latitude: z.coerce.number().min(-90).max(90),
-  longitude: z.coerce.number().min(-180).max(180),
+  // Given by hand only when the address can't be found; otherwise the server finds them from the address
+  latitude: z.coerce.number().min(-90).max(90).optional(),
+  longitude: z.coerce.number().min(-180).max(180).optional(),
   // Region for air-raid alerts; when not given it is taken from the city
   region: regionSchema.optional(),
   outageGroup: outageGroupSchema.nullable().optional(),
 });
-export const pointUpdateSchema = pointSchema.partial();
+const bothOrNone = (p: { latitude?: number; longitude?: number }) => (p.latitude === undefined) === (p.longitude === undefined);
+const BOTH = { message: 'Latitude and longitude are given together', path: ['latitude'] };
+export const pointSchema = pointFields.refine(bothOrNone, BOTH);
+export const pointUpdateSchema = pointFields.partial().refine(bothOrNone, BOTH);
 export const pointListSchema = pageQuerySchema.extend({
   clientId: idParam.optional(),
   routeId: idParam.optional(),
@@ -55,7 +60,14 @@ export async function getPoint(id: number) {
   return point;
 }
 
+const ADDRESS_NOT_FOUND = 'Address not found, enter the coordinates manually';
+
 export async function createPoint(data: PointInput) {
+  if (data.latitude === undefined || data.longitude === undefined) {
+    const found = await geocode(data.city, data.address);
+    if (!found) throw badRequest(ADDRESS_NOT_FOUND);
+    data = { ...data, ...found };
+  }
   const [{ id }] = await query<{ id: number }>(
     `INSERT INTO delivery_points (client_id, name, city, address, latitude, longitude, region, outage_group)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
@@ -65,6 +77,17 @@ export async function createPoint(data: PointInput) {
 }
 
 export async function updatePoint(id: number, data: Partial<PointInput>) {
+  // A new city or address moves the point unless its coordinates are given with it
+  if ((data.city !== undefined || data.address !== undefined) && data.latitude === undefined) {
+    const current = (await getPoint(id)) as { city: string; address: string };
+    const city = data.city ?? current.city;
+    const address = data.address ?? current.address;
+    if (city !== current.city || address !== current.address) {
+      const found = await geocode(city, address);
+      if (!found) throw badRequest(ADDRESS_NOT_FOUND);
+      data = { ...data, ...found };
+    }
+  }
   await updateById('delivery_points', id, data, {
     clientId: 'client_id',
     name: 'name',

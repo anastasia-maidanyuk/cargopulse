@@ -13,6 +13,7 @@ import { SearchInput } from '@/components/search-input';
 import { useCrud } from '@/hooks/use-crud';
 import { usePagedList } from '@/hooks/use-paged-list';
 import { OUTAGE_GROUPS, regionName, regionOptions } from '@/lib/labels';
+import { ApiError } from '@/lib/api';
 import { notifyError, notifySuccess } from '@/lib/notify';
 import type { DeliveryPoint } from '@/lib/types';
 import { t } from '@/lib/i18n';
@@ -136,6 +137,8 @@ export default function PointsPage() {
 
 function PointForm({ point, defaultClientId, onDone }: { point: DeliveryPoint | null; defaultClientId: string | null; onDone: () => void }) {
   const { create, update } = useCrud<DeliveryPoint>('points');
+  // Coordinates are found by the server from the address; the fields open only to set them by hand
+  const [manual, setManual] = useState(false);
   const form = useForm({
     // Each field is checked as soon as the user leaves it, not only when the form is saved
     validateInputOnBlur: true,
@@ -154,20 +157,24 @@ function PointForm({ point, defaultClientId, onDone }: { point: DeliveryPoint | 
       name: (v) => (v.trim().length >= 2 ? null : t('Мінімум 2 символи')),
       city: (v) => (v.trim().length >= 2 ? null : t('Вкажіть місто')),
       address: (v) => (v.trim().length >= 3 ? null : t('Вкажіть адресу')),
-      latitude: (v) => (v !== '' && v >= -90 && v <= 90 ? null : t('Від −90 до 90')),
-      longitude: (v) => (v !== '' && v >= -180 && v <= 180 ? null : t('Від −180 до 180')),
+      latitude: (v) => (!manual || (v !== '' && v >= -90 && v <= 90) ? null : t('Від −90 до 90')),
+      longitude: (v) => (!manual || (v !== '' && v >= -180 && v <= 180) ? null : t('Від −180 до 180')),
     },
   });
 
-  const submit = form.onSubmit(({ region, ...rest }) => {
-    // Without a region the server takes it from the city
-    const values = { ...rest, region: region ?? undefined };
+  const submit = form.onSubmit(({ region, latitude, longitude, ...rest }) => {
+    // Without a region the server takes it from the city; without coordinates it finds them from the address
+    const values = { ...rest, region: region ?? undefined, ...(manual ? { latitude, longitude } : {}) };
     const options = {
       onSuccess: () => {
         notifySuccess(point ? t('Зміни збережено') : t('Точку додано'));
         onDone();
       },
-      onError: (e: unknown) => notifyError(e, form),
+      onError: (e: unknown) => {
+        // The address isn't on the map: let the user enter the coordinates
+        if (e instanceof ApiError && e.message.startsWith('Address not found')) setManual(true);
+        notifyError(e, form);
+      },
     };
     if (point) update.mutate({ id: point.id, body: values }, options);
     else create.mutate(values, options);
@@ -181,8 +188,6 @@ function PointForm({ point, defaultClientId, onDone }: { point: DeliveryPoint | 
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           <TextInput label={t('Місто')} withAsterisk {...form.getInputProps('city')} />
           <TextInput label={t('Адреса')} withAsterisk {...form.getInputProps('address')} />
-          <NumberInput label={t('Широта')} decimalScale={6} hideControls withAsterisk {...form.getInputProps('latitude')} />
-          <NumberInput label={t('Довгота')} decimalScale={6} hideControls withAsterisk {...form.getInputProps('longitude')} />
           <Select
             label={t('Область')}
             description={t('Для попереджень про повітряні тривоги')}
@@ -200,7 +205,21 @@ function PointForm({ point, defaultClientId, onDone }: { point: DeliveryPoint | 
             {...form.getInputProps('outageGroup')}
           />
         </SimpleGrid>
-        <Text fz="xs" c="dimmed">{t('Координати можна скопіювати з Google Maps: правий клік на місці → перший рядок меню.')}</Text>
+        {manual ? (
+          <Stack gap={6}>
+            <SimpleGrid cols={{ base: 1, sm: 2 }}>
+              <NumberInput label={t('Широта')} decimalScale={6} hideControls withAsterisk {...form.getInputProps('latitude')} />
+              <NumberInput label={t('Довгота')} decimalScale={6} hideControls withAsterisk {...form.getInputProps('longitude')} />
+            </SimpleGrid>
+            <Text fz="xs" c="dimmed">{t('Координати можна скопіювати з Google Maps: правий клік на місці → перший рядок меню.')}</Text>
+            <Anchor component="button" type="button" fz="xs" w="fit-content" onClick={() => setManual(false)}>{t('Визначити координати за адресою')}</Anchor>
+          </Stack>
+        ) : (
+          <Text fz="xs" c="dimmed">
+            {point ? t('Координати: {lat}, {lng}. Після зміни адреси їх буде визначено заново.', { lat: point.latitude.toFixed(5), lng: point.longitude.toFixed(5) }) : t('Координати буде визначено автоматично за містом і адресою.')}{' '}
+            <Anchor component="button" type="button" fz="xs" onClick={() => setManual(true)}>{t('Вказати вручну')}</Anchor>
+          </Text>
+        )}
         <FormButtons onCancel={onDone} loading={create.isPending || update.isPending} />
       </Stack>
     </form>

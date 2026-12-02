@@ -672,4 +672,8 @@ export const en: Record<string, string> = {
   "посвідчення прострочене": "licence expired",
   "Посвідчення прострочене, вкажіть дату чинного": "The licence has expired, enter the date of a valid one",
   "Пропущено маршрути, водій яких не може виконувати рейс (посвідчення прострочене або обліковий запис деактивовано):": "Routes skipped because their driver can't take the trip (expired licence or deactivated account):",
+  "Визначити координати за адресою": "Find the coordinates from the address",
+  "Координати: {lat}, {lng}. Після зміни адреси їх буде визначено заново.": "Coordinates: {lat}, {lng}. They are found again when the address changes.",
+  "Координати буде визначено автоматично за містом і адресою.": "The coordinates are found automatically from the city and address.",
+  "Вказати вручну": "Enter by hand",
 };

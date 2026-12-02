@@ -19,7 +19,7 @@ const ADMIN = { email: 'e2e-admin@cargopulse.local', password: 'E2eAdmin12345' }
 const STORAGE_DIR = 'storage-e2e';
 // AI check and road routing are disabled so the scenario is deterministic and needs no network:
 // every photo goes to manual review, distances are straight lines
-const env = { ...process.env, DATABASE_URL: e2eUrl, PORT: String(PORT), SEED_ADMIN_EMAIL: ADMIN.email, SEED_ADMIN_PASSWORD: ADMIN.password, GEMINI_API_KEY: '', ROUTING_PROVIDER: 'haversine', SERVICE_MINUTES_PER_STOP: '15', STORAGE_DIR, ALERTS_API_TOKEN: '', SMTP_HOST: '', TELEGRAM_BOT_TOKEN: 'e2e-token', TELEGRAM_BOT_USERNAME: '', TELEGRAM_API_URL: 'http://127.0.0.1:4101' };
+const env = { ...process.env, DATABASE_URL: e2eUrl, PORT: String(PORT), SEED_ADMIN_EMAIL: ADMIN.email, SEED_ADMIN_PASSWORD: ADMIN.password, GEMINI_API_KEY: '', ROUTING_PROVIDER: 'haversine', GEOCODING_PROVIDER: 'none', SERVICE_MINUTES_PER_STOP: '15', STORAGE_DIR, ALERTS_API_TOKEN: '', SMTP_HOST: '', TELEGRAM_BOT_TOKEN: 'e2e-token', TELEGRAM_BOT_USERNAME: '', TELEGRAM_API_URL: 'http://127.0.0.1:4101' };
 
 /**
  * Fake Telegram Bot API on port 4101: the bot of the API under test polls it for updates, and every
@@ -153,6 +153,10 @@ async function scenario() {
     points.push(await admin('POST', '/api/points', { clientId: c.id, name, city: 'Київ', address: 'вул. Тестова, 1', latitude: lat, longitude: lng }, 201));
   }
   const lonelyPoint = await admin('POST', '/api/points', { clientId: c.id, name: 'Бровари', city: 'Бровари', address: 'вул. Київська, 2', latitude: 50.51, longitude: 30.79 }, 201);
+
+  // Without coordinates the server looks the address up; with the geocoder off it asks for them by hand
+  await admin('POST', '/api/points', { clientId: c.id, name: 'Без координат', city: 'Київ', address: 'вул. Тестова, 5' }, 400);
+  await admin('POST', '/api/points', { clientId: c.id, name: 'Лише широта', city: 'Київ', address: 'вул. Тестова, 5', latitude: 50.4 }, 400);
 
   const vehicle = await admin('POST', '/api/vehicles', { model: 'Renault Master', licensePlate: 'aa1234bb', type: 'van', capacityKg: 1500, volumeM3: 12 }, 201);
   check(vehicle.licensePlate === 'AA1234BB', 'licence plate normalised');
