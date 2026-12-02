@@ -4,12 +4,13 @@ import { Select, type SelectProps } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { api, type Page } from '@/lib/api';
 import type { Client, DeliveryPoint, Driver, Vehicle } from '@/lib/types';
+import { isLicenseExpired } from '@/lib/labels';
 import { t } from '@/lib/i18n';
 
 interface EntitySelectProps<T> extends Omit<SelectProps, 'data'> {
   resource: string;
   query?: Record<string, string | number | boolean | null | undefined>;
-  toOption: (item: T) => { value: string; label: string };
+  toOption: (item: T) => { value: string; label: string; disabled?: boolean };
   enabled?: boolean;
 }
 
@@ -53,7 +54,12 @@ export const DriverSelect = (props: Props) => (
   <EntitySelect<Driver>
     resource="users"
     query={{ role: 'driver', isActive: true }}
-    toOption={(d) => ({ value: d.id, label: `${d.lastName} ${d.firstName}` })}
+    // A driver with an expired licence can't be put on a route; he stays in the list so it is clear why
+    toOption={(d) =>
+      isLicenseExpired(d.licenseExpiry)
+        ? { value: d.id, label: `${d.lastName} ${d.firstName}${t(' · посвідчення прострочене')}`, disabled: true }
+        : { value: d.id, label: `${d.lastName} ${d.firstName}` }
+    }
     placeholder={t('Оберіть водія')}
     {...props}
   />

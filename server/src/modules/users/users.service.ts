@@ -2,7 +2,7 @@ import bcrypt from 'bcrypt';
 import { z } from 'zod';
 import { query, withTransaction } from '../../db/pool.js';
 import { badRequest, forbidden, notFound } from '../../lib/http-error.js';
-import { dateString, pagedQuery, pageQuerySchema, sqlWhere, updateById } from '../../lib/sql.js';
+import { dateString, kyivToday, pagedQuery, pageQuerySchema, sqlWhere, updateById } from '../../lib/sql.js';
 import type { UserRole } from '../../lib/tokens.js';
 import { passwordSchema, phoneSchema } from '../../lib/validators.js';
 
@@ -12,7 +12,8 @@ const driverProfileSchema = z.object({
     .trim()
     .toUpperCase()
     .regex(/^[A-ZА-ЯІЇЄ]{3}\d{6}$/, 'License number must look like AAA123456'),
-  licenseExpiry: dateString,
+  // A driver with an expired licence may not drive, so such a date is not accepted
+  licenseExpiry: dateString.refine((d) => d >= kyivToday(), 'Driver license has expired'),
 });
 
 export const userCreateSchema = z

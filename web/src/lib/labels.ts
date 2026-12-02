@@ -110,6 +110,7 @@ export const DISTANCE_SOURCE_LABELS = translated<'osrm' | 'haversine'>({
 
 // Server messages are in English; in the Ukrainian interface the ones a user can trigger are translated here
 const ERROR_TRANSLATIONS: Record<string, string> = {
+  'Driver license has expired': 'Посвідчення водія прострочене',
   'Incorrect email or password': 'Неправильний email або пароль',
   'Too many login attempts, try again in 15 minutes': 'Забагато спроб входу. Спробуйте через 15 хвилин',
   'Record with such value already exists': 'Запис з таким значенням уже існує',
@@ -135,6 +136,9 @@ const ERROR_TRANSLATIONS: Record<string, string> = {
   'E-mail sending is not configured': 'Надсилання листів не налаштовано на сервері',
   'Two-factor authentication by e-mail is not enabled': 'Коди на пошту не увімкнено',
 };
+
+/** The licence is expired when its last valid day is before today (the user's local calendar) */
+export const isLicenseExpired = (date: string | null | undefined) => !!date && date < new Date().toLocaleDateString('en-CA');
 
 export const translateError = (message: string) => {
   // The server already answers in English

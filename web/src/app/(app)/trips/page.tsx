@@ -143,6 +143,10 @@ function GenerateTrips({ onOpenTrip }: { onOpenTrip: (id: string) => void }) {
           {result.unassignedOrders > 0 && (
             <Alert color="orange" icon={<IconAlertTriangle size={18} />}>{t('Замовлень без маршруту:')}{' '}{result.unassignedOrders}{t('. Додайте їхні точки доставки до маршрутів.')}</Alert>
           )}
+          {result.driverUnavailableRoutes.length > 0 && (
+            <Alert color="red" icon={<IconAlertTriangle size={18} />}>{t('Пропущено маршрути, водій яких не може виконувати рейс (посвідчення прострочене або обліковий запис деактивовано):')}{' '}{result.driverUnavailableRoutes.join(', ')}.
+            </Alert>
+          )}
           {result.skippedRoutes.length > 0 && (
             <Alert color="orange" icon={<IconAlertTriangle size={18} />}>{t('Пропущено маршрути без водія або транспорту:')}{' '}{result.skippedRoutes.join(', ')}.
             </Alert>

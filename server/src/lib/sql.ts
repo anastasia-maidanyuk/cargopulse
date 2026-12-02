@@ -84,3 +84,8 @@ export async function updateById(
 export const idParam = z.coerce.number().int().positive();
 export const parseId = (value: unknown) => idParam.parse(value);
 export const dateString = z.iso.date();
+
+/** Today's date in Kyiv as 'YYYY-MM-DD', the calendar the company works by whatever the server's time zone */
+export const kyivToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(new Date());
+/** SQL for the same date */
+export const KYIV_TODAY = `(now() AT TIME ZONE 'Europe/Kyiv')::date`;

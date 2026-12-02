@@ -158,7 +158,7 @@ async function scenario() {
   check(vehicle.licensePlate === 'AA1234BB', 'licence plate normalised');
 
   const driverAuth = { email: 'e2e-driver@cargopulse.local', password: 'Driver12345' };
-  const driver = await admin('POST', '/api/users', { ...driverAuth, firstName: 'Олег', lastName: 'Петренко', role: 'driver', driver: { licenseNumber: 'ВХХ123456', licenseExpiry: '2029-05-01' } }, 201);
+  const driver = await admin('POST', '/api/users', { ...driverAuth, firstName: 'Олег', lastName: 'Петренко', role: 'driver', driver: { licenseNumber: 'ВХХ123456', licenseExpiry: '2031-05-01' } }, 201);
 
   const route = await admin('POST', '/api/routes', { name: 'Південь', driverId: driver.id, vehicleId: vehicle.id, pointIds: points.map((p) => p.id) }, 201);
   check(route.points.length === 3 && route.distanceKm > 0, 'route distance calculated');
@@ -427,6 +427,36 @@ async function scenario() {
   );
   check(dash.risks?.alertsMode === 'demo' && Array.isArray(dash.risks.alerts) && Array.isArray(dash.risks.outageStops), 'dashboard shows alerts and outages');
   await drv('GET', '/api/dashboard', null, 403);
+
+  // Driver licence: an expired date is refused; a driver whose licence has expired gets no trips and can't start one
+  const expired = { licenseNumber: 'ВХХ654321', licenseExpiry: '2020-01-01' };
+  await admin('POST', '/api/users', { email: 'e2e-old@cargopulse.local', password: 'Driver12345', firstName: 'Петро', lastName: 'Старий', role: 'driver', driver: expired }, 400);
+  await admin('PATCH', `/api/users/${driver.id}`, { driver: { licenseExpiry: '2020-01-01' } }, 400);
+  const licenceDb = new pg.Client({ connectionString: e2eUrl });
+  await licenceDb.connect();
+  const setExpiry = (d) => licenceDb.query('UPDATE driver_profiles SET license_expiry = $2 WHERE user_id = $1', [driver.id, d]);
+  await setExpiry('2020-01-01');
+  await admin('PATCH', `/api/users/${driver.id}`, { phone: '+380671112233' });
+  await admin('PATCH', `/api/routes/${route.id}`, { driverId: driver.id }, 400);
+  const laterDate = '2030-02-10';
+  await admin('POST', '/api/orders', { clientId: c.id, pointId: points[0].id, weightKg: 10, volumeM3: 1, plannedDate: laterDate }, 201);
+  const blocked = await admin('POST', '/api/trips/generate', { date: laterDate }, 201);
+  check(blocked.trips.length === 0 && blocked.driverUnavailableRoutes.includes('Південь'), 'driver with an expired licence gets no trips');
+  await setExpiry('2031-06-30');
+  const laterTrip = (await admin('POST', '/api/trips/generate', { date: laterDate }, 201)).trips[0];
+  await setExpiry('2020-01-01');
+  await drv('PATCH', `/api/trips/${laterTrip.tripId}/status`, { status: 'in_progress' }, 400);
+  check((await admin('GET', `/api/trips/${laterTrip.tripId}`)).status === 'planned', 'trip is not started with an expired licence');
+  await setExpiry('2031-06-30');
+  await licenceDb.end();
+
+  // One Telegram chat works with one account: linking it to another account moves it there
+  const adminLink = /start=([\w-]+)$/.exec((await admin('POST', '/api/telegram/link')).url)[1];
+  check(textOf(await tgText(CHAT, `/start ${adminLink}`)).includes(driverAuth.email), 'chat moved to another account names the previous one');
+  check((await drv('GET', '/api/telegram')).linked === false && (await admin('GET', '/api/telegram')).linked === true, 'chat belongs to the new account only');
+  const backLink = /start=([\w-]+)$/.exec((await drv('POST', '/api/telegram/link')).url)[1];
+  await tgText(CHAT, `/start ${backLink}`);
+  check((await drv('GET', '/api/telegram')).linked === true && (await admin('GET', '/api/telegram')).linked === false, 'chat moved back to the driver');
 
   // Staff: the administrator adds managers; a manager manages drivers only; nobody grants the admin role
   const managerAuth = { email: 'e2e-manager@cargopulse.local', password: 'Manager12345' };

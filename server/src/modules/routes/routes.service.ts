@@ -7,7 +7,7 @@ import { distanceMatrix, planRoundTrip, type StoredLeg } from '../../lib/routing
 
 /** One OSRM table request covers the depot and up to this many points */
 const MAX_OPTIMIZED_POINTS = 50;
-import { idParam, pagedQuery, pageQuerySchema, sqlWhere } from '../../lib/sql.js';
+import { idParam, KYIV_TODAY, pagedQuery, pageQuerySchema, sqlWhere } from '../../lib/sql.js';
 
 export const routeSchema = z.object({
   name: z.string().trim().min(2).max(100),
@@ -152,8 +152,15 @@ export async function recalcRoutesWithPoint(pointId: number) {
 
 async function assertRefs(db: Db, routeId: number | null, data: Partial<RouteInput>) {
   if (data.driverId) {
-    const [driver] = await query('SELECT 1 FROM users WHERE id = $1 AND role = $2 AND is_active', [data.driverId, 'driver'], db);
+    const [driver] = await query<{ licenseValid: boolean }>(
+      `SELECT dp.license_expiry >= ${KYIV_TODAY} AS "licenseValid"
+       FROM users u JOIN driver_profiles dp ON dp.user_id = u.id
+       WHERE u.id = $1 AND u.role = 'driver' AND u.is_active`,
+      [data.driverId],
+      db
+    );
     if (!driver) throw badRequest('Driver not found');
+    if (!driver.licenseValid) throw badRequest('Driver license has expired');
     const [busy] = await query<{ name: string }>(
       'SELECT name FROM routes WHERE driver_id = $1 AND id IS DISTINCT FROM $2',
       [data.driverId, routeId],

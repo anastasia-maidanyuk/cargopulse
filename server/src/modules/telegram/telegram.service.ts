@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { env } from '../../config/env.js';
-import { query } from '../../db/pool.js';
+import { query, withTransaction } from '../../db/pool.js';
 import { badRequest, HttpError } from '../../lib/http-error.js';
 import {
   answerCallback,
@@ -65,14 +65,33 @@ export async function unlink(userId: string) {
   return getStatus(userId);
 }
 
+/**
+ * A chat belongs to one account at a time. Linking it to another account (the link comes from that account's
+ * profile, so the person controls both) moves it there; the previous account is returned to tell the user.
+ */
 async function linkChat(token: string, chatId: number, username: string | undefined) {
-  const [user] = await query<{ id: string; firstName: string }>(
-    `UPDATE users SET telegram_chat_id = $2, telegram_username = $3, telegram_link_hash = NULL, telegram_link_expires_at = NULL
-     WHERE telegram_link_hash = $1 AND telegram_link_expires_at > now() AND is_active
-     RETURNING id, first_name AS "firstName"`,
-    [hashToken(token), chatId, username ?? null]
-  );
-  return user ?? null;
+  return withTransaction(async (db) => {
+    const [user] = await query<{ id: string; firstName: string }>(
+      `SELECT id, first_name AS "firstName" FROM users
+       WHERE telegram_link_hash = $1 AND telegram_link_expires_at > now() AND is_active FOR UPDATE`,
+      [hashToken(token)],
+      db
+    );
+    if (!user) return null;
+    const [previous] = await query<{ email: string }>(
+      `UPDATE users SET telegram_chat_id = NULL, telegram_username = NULL
+       WHERE telegram_chat_id = $1 AND id <> $2 RETURNING email`,
+      [chatId, user.id],
+      db
+    );
+    await query(
+      `UPDATE users SET telegram_chat_id = $2, telegram_username = $3, telegram_link_hash = NULL, telegram_link_expires_at = NULL
+       WHERE id = $1`,
+      [user.id, chatId, username ?? null],
+      db
+    );
+    return { ...user, previousEmail: previous?.email ?? null };
+  });
 }
 
 async function actorByChat(chatId: number): Promise<Actor | null> {
@@ -183,6 +202,7 @@ const ERRORS: Record<string, string> = {
   'Only JPEG and PNG photos are accepted': 'Приймаються лише фото JPEG або PNG',
   'File is not a valid image': 'Файл не є зображенням',
   Forbidden: 'Це не ваш рейс',
+  'Driver license has expired': 'Ваше посвідчення водія прострочене. Зверніться до диспетчера',
 };
 const errorText = (error: unknown) => {
   if (error instanceof HttpError) return ERRORS[error.message] ?? `Не вдалося: ${error.message}`;
@@ -203,7 +223,8 @@ async function onMessage(msg: TgMessage) {
         await sendMessage(chatId, 'Посилання недійсне або застаріло. Відкрийте профіль у CargoPulse і отримайте нове.');
         return;
       }
-      await sendMessage(chatId, `Вітаю, ${escapeHtml(user.firstName)}! Чат під’єднано до CargoPulse.\n\n${HELP}`, { reply: KEYBOARD });
+      const moved = user.previousEmail ? `\nВід облікового запису ${escapeHtml(user.previousEmail)} чат від’єднано: один Telegram працює з одним обліковим записом.` : '';
+      await sendMessage(chatId, `Вітаю, ${escapeHtml(user.firstName)}! Чат під’єднано до CargoPulse.${moved}\n\n${HELP}`, { reply: KEYBOARD });
       return;
     }
   }

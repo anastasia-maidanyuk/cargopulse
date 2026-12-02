@@ -233,6 +233,7 @@ export interface GenerateTripsResult {
     documentsGenerated: boolean;
   }[];
   skippedRoutes: string[];
+  driverUnavailableRoutes: string[];
   unassignedOrders: number;
 }
 

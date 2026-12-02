@@ -13,7 +13,7 @@ import { RowActions } from '@/components/row-actions';
 import { SearchInput } from '@/components/search-input';
 import { useCrud } from '@/hooks/use-crud';
 import { usePagedList } from '@/hooks/use-paged-list';
-import { formatDate } from '@/lib/labels';
+import { formatDate, isLicenseExpired } from '@/lib/labels';
 import { notifyError, notifySuccess } from '@/lib/notify';
 import type { Driver } from '@/lib/types';
 import { t } from '@/lib/i18n';
@@ -58,7 +58,15 @@ export default function DriversPage() {
       key: 'status',
       title: t('Статус'),
       render: (d) =>
-        !d.isActive ? <Badge color="gray">{t('деактивовано')}</Badge> : d.onTrip ? <Badge color="coral">{t('у рейсі')}</Badge> : <Badge color="green">{t('доступний')}</Badge>,
+        !d.isActive ? (
+          <Badge color="gray">{t('деактивовано')}</Badge>
+        ) : d.onTrip ? (
+          <Badge color="coral">{t('у рейсі')}</Badge>
+        ) : isLicenseExpired(d.licenseExpiry) ? (
+          <Badge color="red">{t('посвідчення прострочене')}</Badge>
+        ) : (
+          <Badge color="green">{t('доступний')}</Badge>
+        ),
     },
     { key: 'actions', title: '', align: 'right', render: (d) => <RowActions onEdit={() => setEditing(d)} /> },
   ];
@@ -126,7 +134,9 @@ function DriverForm({ driver, onDone }: { driver: Driver | null; onDone: () => v
       phone: (v) => (!v || /^\+380\d{9}$/.test(v) ? null : t('Формат +380XXXXXXXXX')),
       password: (v) => (driver && !v ? null : passwordRule(v)),
       licenseNumber: (v) => (/^[A-ZА-ЯІЇЄ]{3}\d{6}$/i.test(v.trim()) ? null : t('Формат ВХХ123456')),
-      licenseExpiry: (v) => (v ? null : t('Вкажіть дату')),
+      // An unchanged expired date doesn't block other edits, e.g. deactivating the driver; a new date must be valid
+      licenseExpiry: (v) =>
+        !v ? t('Вкажіть дату') : v !== driver?.licenseExpiry && isLicenseExpired(v) ? t('Посвідчення прострочене, вкажіть дату чинного') : null,
     },
   });
 
@@ -150,7 +160,11 @@ function DriverForm({ driver, onDone }: { driver: Driver | null; onDone: () => v
             isActive: v.isActive,
             password: v.password || undefined,
             twoFactorEnabled: v.resetTwoFactor ? false : undefined,
-            driver: license,
+            // Only the changed licence fields: the server checks a new expiry date, an old one is left as it is
+            driver: {
+              licenseNumber: v.licenseNumber !== driver.licenseNumber ? v.licenseNumber : undefined,
+              licenseExpiry: v.licenseExpiry !== driver.licenseExpiry ? v.licenseExpiry : undefined,
+            },
           },
         },
         options

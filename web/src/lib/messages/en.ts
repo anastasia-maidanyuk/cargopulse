@@ -668,4 +668,8 @@ export const en: Record<string, string> = {
   "Після введення пароля система додатково запитує одноразовий код. Можна ввімкнути обидва способи: тоді під час входу код береться із застосунку, а якщо телефона немає під рукою — надсилається на пошту.": "After the password the system asks for a one-time code. Both methods can be on: then the code comes from the app at sign-in, and if the phone is not at hand it is sent by e-mail.",
   "Немає телефона? Отримати код на пошту": "No phone? Get a code by e-mail",
   "Ввести код із застосунку-автентифікатора": "Enter a code from the authenticator app",
+  " · посвідчення прострочене": " · licence expired",
+  "посвідчення прострочене": "licence expired",
+  "Посвідчення прострочене, вкажіть дату чинного": "The licence has expired, enter the date of a valid one",
+  "Пропущено маршрути, водій яких не може виконувати рейс (посвідчення прострочене або обліковий запис деактивовано):": "Routes skipped because their driver can't take the trip (expired licence or deactivated account):",
 };

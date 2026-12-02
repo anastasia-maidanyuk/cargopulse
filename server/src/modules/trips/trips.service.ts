@@ -3,7 +3,7 @@ import { type Db, pool, query, withTransaction } from '../../db/pool.js';
 import { env } from '../../config/env.js';
 import { arrivalTimes, planRoundTrip, type StoredLeg } from '../../lib/routing.js';
 import { badRequest, forbidden, notFound } from '../../lib/http-error.js';
-import { dateString, idParam, pagedQuery, pageQuerySchema, sqlWhere } from '../../lib/sql.js';
+import { dateString, idParam, KYIV_TODAY, pagedQuery, pageQuerySchema, sqlWhere } from '../../lib/sql.js';
 import type { UserRole } from '../../lib/tokens.js';
 import { generateForTrip } from '../documents/documents.service.js';
 import { notifyRoles, notifyUsers } from '../notifications/notifications.service.js';
@@ -115,12 +115,23 @@ export async function generateTrips(actor: Actor, input: z.infer<typeof generate
 
 async function planTrips(actor: Actor, input: z.infer<typeof generateSchema>) {
   return withTransaction(async (db) => {
-    const candidates = await query<{ orderId: number; routeId: number; routeName: string; driverId: string | null; vehicleId: string | null }>(
+    const candidates = await query<{
+      orderId: number;
+      routeId: number;
+      routeName: string;
+      driverId: string | null;
+      vehicleId: string | null;
+      driverReady: boolean;
+    }>(
+      // A driver can take the trip only while active and with a licence valid on the day of the trip
       `SELECT o.id AS "orderId", r.id AS "routeId", r.name AS "routeName",
-              r.driver_id AS "driverId", r.vehicle_id AS "vehicleId"
+              r.driver_id AS "driverId", r.vehicle_id AS "vehicleId",
+              COALESCE(d.is_active AND dp.license_expiry >= $1, false) AS "driverReady"
        FROM orders o
        JOIN route_points rp ON rp.point_id = o.point_id
        JOIN routes r ON r.id = rp.route_id
+       LEFT JOIN users d ON d.id = r.driver_id
+       LEFT JOIN driver_profiles dp ON dp.user_id = r.driver_id
        WHERE o.status = 'new' AND o.trip_id IS NULL AND o.planned_date = $1
        ORDER BY r.id, rp.position
        FOR UPDATE OF o`,
@@ -140,10 +151,16 @@ async function planTrips(actor: Actor, input: z.infer<typeof generateSchema>) {
 
     const trips = [];
     const skippedRoutes: string[] = [];
+    // Routes whose driver has an expired licence or a deactivated account: their orders wait for another driver
+    const driverUnavailableRoutes: string[] = [];
     for (const [routeId, rows] of byRoute) {
-      const { routeName, driverId, vehicleId } = rows[0];
+      const { routeName, driverId, vehicleId, driverReady } = rows[0];
       if (!driverId || !vehicleId) {
         skippedRoutes.push(routeName);
+        continue;
+      }
+      if (!driverReady) {
+        driverUnavailableRoutes.push(routeName);
         continue;
       }
 
@@ -186,7 +203,7 @@ async function planTrips(actor: Actor, input: z.infer<typeof generateSchema>) {
       });
     }
 
-    return { date: input.date, trips, skippedRoutes, unassignedOrders: unassigned };
+    return { date: input.date, trips, skippedRoutes, driverUnavailableRoutes, unassignedOrders: unassigned };
   });
 }
 
@@ -335,6 +352,13 @@ export async function changeTripStatus(actor: Actor, id: number, to: TripStatus)
       (await query<{ id: number }>('SELECT id FROM orders WHERE trip_id = $1 AND status = $2', [id, status], db)).map((o) => o.id);
 
     if (to === 'in_progress') {
+      // The trip may have been planned while the licence was still valid
+      const [licence] = await query<{ valid: boolean }>(
+        `SELECT license_expiry >= ${KYIV_TODAY} AS valid FROM driver_profiles WHERE user_id = $1`,
+        [trip.driverId],
+        db
+      );
+      if (!licence?.valid) throw badRequest('Driver license has expired');
       await setOrdersStatus(db, await orderIds('planned'), 'in_transit', actor.id);
       await query(`UPDATE vehicles SET status = 'on_trip' WHERE id = $1`, [trip.vehicleId], db);
     }
