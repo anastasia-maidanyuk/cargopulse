@@ -176,6 +176,7 @@ async function backupAndReset() {
                 delivery_points, clients, vehicles, sessions, air_alerts, power_outages RESTART IDENTITY CASCADE`);
   await query(`DELETE FROM users WHERE role <> 'admin'`);
   await query(`ALTER SEQUENCE order_number_seq RESTART WITH 1000`);
+  if (env.STORAGE_DRIVER === 'database') await query('TRUNCATE stored_files');
   if (env.STORAGE_DRIVER === 'local') {
     const { rm } = await import('node:fs/promises');
     for (const dir of ['documents', 'proofs', 'mail']) await rm(`${env.STORAGE_DIR}/${dir}`, { recursive: true, force: true });

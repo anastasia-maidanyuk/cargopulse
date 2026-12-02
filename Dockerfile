@@ -55,3 +55,18 @@ COPY --from=web-build --chown=node:node /app/.next/static ./.next/static
 USER node
 EXPOSE 3000
 CMD ["node", "server.js"]
+
+# ---------- API and web app in one container ----------
+# For hosts that run a single service per app, such as Render: the web app listens on $PORT and proxies /api/*
+# to the API on 127.0.0.1:4000 inside the same container. It is the last stage, so a build without a target uses it.
+FROM web-build AS web-build-single
+ENV API_URL=http://127.0.0.1:4000
+RUN npm run build
+
+FROM server AS app
+ENV TZ=Europe/Kyiv
+COPY --from=web-build-single --chown=node:node /app/.next/standalone ./web
+COPY --from=web-build-single --chown=node:node /app/.next/static ./web/.next/static
+COPY --chown=node:node start-single.sh ./start-single.sh
+EXPOSE 3000
+CMD ["bash", "./start-single.sh"]

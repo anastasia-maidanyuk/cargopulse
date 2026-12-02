@@ -2,6 +2,7 @@ import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } fro
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { env } from '../config/env.js';
+import { query } from '../db/pool.js';
 import { badRequest, notFound } from './http-error.js';
 
 /** Files are addressed by a relative key such as "documents/12/waybill-CP-1001.pdf". */
@@ -70,4 +71,30 @@ class S3Storage implements FileStorage {
   }
 }
 
-export const storage: FileStorage = env.STORAGE_DRIVER === 's3' ? new S3Storage() : new LocalStorage();
+/** Files in the stored_files table: no disk or outside service is needed, they live as long as the database. */
+class DatabaseStorage implements FileStorage {
+  async save(key: string, data: Buffer, contentType: string) {
+    assertSafeKey(key);
+    await query(
+      `INSERT INTO stored_files (key, content, content_type, size) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (key) DO UPDATE SET content = EXCLUDED.content, content_type = EXCLUDED.content_type,
+         size = EXCLUDED.size, created_at = now()`,
+      [key, data, contentType, data.length]
+    );
+  }
+
+  async read(key: string) {
+    assertSafeKey(key);
+    const [row] = await query<{ content: Buffer }>('SELECT content FROM stored_files WHERE key = $1', [key]);
+    if (!row) throw notFound('File not found');
+    return row.content;
+  }
+
+  async remove(key: string) {
+    assertSafeKey(key);
+    await query('DELETE FROM stored_files WHERE key = $1', [key]);
+  }
+}
+
+const drivers = { local: LocalStorage, s3: S3Storage, database: DatabaseStorage };
+export const storage: FileStorage = new drivers[env.STORAGE_DRIVER]();

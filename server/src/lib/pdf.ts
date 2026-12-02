@@ -10,7 +10,8 @@ let browserPromise: Promise<Browser> | null = null;
 
 /** One headless Chrome for the whole process, started on the first PDF. */
 function getBrowser() {
-  browserPromise ??= launch({ headless: true, args: ['--no-sandbox'] }).catch((error) => {
+  // In containers /dev/shm is tiny, and small hosts have little memory: Chromium uses /tmp and no GPU process
+  browserPromise ??= launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] }).catch((error) => {
     browserPromise = null;
     throw error;
   });

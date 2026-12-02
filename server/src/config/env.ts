@@ -32,7 +32,7 @@ const envSchema = z
     COMPANY_EDRPOU: z.string().default('00000000'),
     COMPANY_ADDRESS: z.string().default('м. Київ'),
     // File storage: local folder or S3-compatible bucket
-    STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+    STORAGE_DRIVER: z.enum(['local', 's3', 'database']).default('local'),
     STORAGE_DIR: z.string().default('storage'),
     S3_BUCKET: z.string().optional(),
     S3_REGION: z.string().default('us-east-1'),
